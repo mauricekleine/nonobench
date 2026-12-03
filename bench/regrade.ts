@@ -1,5 +1,5 @@
 import { PUZZLES } from "../visualizer/components/puzzles";
-import { getPuzzleId, openReadDb, optionalRunColumn, recordedAnswerFormat } from "./db";
+import { getPuzzleId, openReadDb, readRunColumns, recordedAnswerFormat } from "./db";
 import { assessAnswer } from "./grade";
 
 // Read-only: compares stored `correct` with the current grader. Upgrades are
@@ -7,7 +7,9 @@ import { assessAnswer } from "./grade";
 // would mean the grader regressed.
 const db = openReadDb();
 if (!db) throw new Error("Database does not exist");
-const optionalColumn = optionalRunColumn(db);
+const formatColumn = readRunColumns(db).has("answer_format")
+  ? "answer_format"
+  : "NULL AS answer_format";
 const puzzles = new Map(PUZZLES.map((puzzle) => [getPuzzleId(puzzle), puzzle]));
 type Row = {
   model: string;
@@ -19,7 +21,7 @@ type Row = {
 };
 const rows = db
   .query<Row, []>(
-    `SELECT model, puzzle_id, raw_output, correct, status, ${optionalColumn("answer_format")} FROM runs ORDER BY model, puzzle_id`,
+    `SELECT model, puzzle_id, raw_output, correct, status, ${formatColumn} FROM runs ORDER BY model, puzzle_id`,
   )
   .all();
 db.close();

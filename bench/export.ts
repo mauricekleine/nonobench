@@ -1,16 +1,18 @@
+import { fileURLToPath } from "node:url";
 import { PUZZLES } from "../visualizer/components/puzzles";
 import { MODELS, localRegistryEntryFor, type Model } from "./constants";
-import { getPuzzleId, openExportDb, optionalRunColumn, recordedAnswerFormat } from "./db";
+import { dbPath, getPuzzleId, openExportDb, recordedAnswerFormat } from "./db";
 import { assessAnswer, type AnswerAssessment } from "./grade";
 import { CORE_SIZES, EXTENDED_SIZES, sortSizes } from "./sizes";
 import modelMetadata from "./model-metadata.json";
 import familyDisplayNames from "./family-display-names.json";
 import metadataOverrides from "./model-metadata-overrides.json";
 import { PROVIDERS } from "../visualizer/lib/providers";
+import { buildPuzzleResults } from "./puzzle-results-export";
+import { publishExports } from "./publish-exports";
 
-const db = openExportDb();
+using db = openExportDb();
 if (!db) throw new Error("Database does not exist");
-const optionalColumn = optionalRunColumn(db);
 
 // Correctness is re-derived from each stored output (any grid satisfying all
 // clues counts), so the database itself is never rewritten.
@@ -21,30 +23,42 @@ const hardByModel = new Map<string, HardModeRun[]>();
 const correctRuns = new Set<string>();
 // Original benchmark runs have no output_mode. Any recorded mode marks a variant as newer.
 const structuredModels = new Set<string>();
-for (const row of db
-  .query<
-    {
-      model: string;
-      puzzle_id: string;
-      size: string;
-      status: string;
-      correct: number;
-      raw_output: string | null;
-      answer_format: string | null;
-      output_mode: string | null;
-      finish_reason: string | null;
-    },
-    []
-  >(
-    `SELECT model, puzzle_id, size, status, correct, raw_output, ${optionalColumn("answer_format")}, ${optionalColumn("output_mode")}, ${optionalColumn("finish_reason")} FROM runs`,
+const rawResults = db
+  .query<RawRow, []>(
+    `
+    SELECT
+      model,
+      puzzle_id,
+      size,
+      timestamp,
+      reasoning,
+      correct,
+      status,
+      duration_ms,
+      tokens,
+      cost,
+      error_message,
+      raw_input,
+      raw_output,
+      output_mode, provider_name, quantization, generation_id,
+      reasoning_tokens, finish_reason, answer_format
+    FROM runs
+    ORDER BY model, size, timestamp
+  `,
   )
-  .all()) {
+  .all()
+  .map((row) => {
+    const puzzle = puzzlesById.get(row.puzzle_id);
+    const answerFormat = recordedAnswerFormat(row.answer_format);
+    const assessment =
+      row.status === "success" && puzzle
+        ? assessAnswer(puzzle, row.raw_output, answerFormat)
+        : null;
+    return { ...row, puzzle, answerFormat, assessment };
+  });
+for (const row of rawResults) {
   if (row.output_mode !== null) structuredModels.add(row.model);
-  const puzzle = puzzlesById.get(row.puzzle_id);
-  const assessment =
-    row.status === "success" && puzzle
-      ? assessAnswer(puzzle, row.raw_output, recordedAnswerFormat(row.answer_format))
-      : null;
+  const { puzzle, assessment } = row;
   const correct =
     row.status === "success" && (puzzle ? assessment?.check?.correct : row.correct === 1);
   if (correct) correctRuns.add(`${row.model}\u0000${row.puzzle_id}`);
@@ -94,10 +108,14 @@ function versionFor(model: string): "1.0" | "1.1" | "1.2" {
 // Output paths
 const resultsPath =
   process.env.NONOBENCH_RESULTS_JSON ??
-  new URL("../visualizer/app/results.json", import.meta.url).pathname;
+  fileURLToPath(new URL("../visualizer/app/results.json", import.meta.url));
 const resultsRawPath =
   process.env.NONOBENCH_RESULTS_RAW_JSON ??
-  new URL("../visualizer/public/results-raw.json", import.meta.url).pathname;
+  fileURLToPath(new URL("../visualizer/public/results-raw.json", import.meta.url));
+
+const puzzleResultsPath =
+  process.env.NONOBENCH_PUZZLE_RESULTS_JSON ??
+  fileURLToPath(new URL("../visualizer/public/puzzle-results.json", import.meta.url));
 
 // Types for the JSON output (matching existing format)
 type SizeData = {
@@ -565,8 +583,9 @@ const hardMode: HardModeData = {
 byModel.sort((a, b) => b.overallAccuracy - a.overallAccuracy);
 
 // Build final results
+const timestamp = new Date().toISOString();
 const results: BenchmarkResults = {
-  timestamp: new Date().toISOString(),
+  timestamp,
   summary: {
     models: byModel.map((m) => m.model),
     sizes: sortSizes([...allSizes]),
@@ -578,8 +597,48 @@ const results: BenchmarkResults = {
   errorsByModel,
 };
 
-// Write to file
-await Bun.write(resultsPath, JSON.stringify(results, null, 2));
+// Transform to camelCase output format
+const rawResultsOutput: RawResults = {
+  timestamp,
+  runs: rawResults.map((row) => ({
+    model: row.model,
+    puzzleId: row.puzzle_id,
+    size: row.size,
+    timestamp: row.timestamp,
+    reasoning: row.reasoning === 1,
+    correct: correctRuns.has(`${row.model}\u0000${row.puzzle_id}`),
+    status: row.status,
+    durationMs: row.duration_ms,
+    tokens: row.tokens,
+    cost: row.cost,
+    errorMessage: row.error_message,
+    rawInput: row.raw_input,
+    rawOutput: row.raw_output,
+    outputMode: row.output_mode ?? "text",
+    harness: row.output_mode === null ? "v1.0" : "v1.2",
+    version: versionFor(row.model),
+    reasoningTokens: row.reasoning_tokens,
+    finishReason: row.finish_reason,
+    answerFormat: row.answerFormat,
+    providerName: row.provider_name,
+    quantization: row.quantization,
+    generationId: row.generation_id,
+  })),
+};
+
+db.run("COMMIT");
+const puzzleResults = buildPuzzleResults(
+  rawResults.filter(
+    (row): row is typeof row & { status: "success" | "timeout" } =>
+      row.status === "success" || row.status === "timeout",
+  ),
+  timestamp,
+);
+publishExports(dbPath, [
+  { path: resultsPath, document: results },
+  { path: resultsRawPath, document: rawResultsOutput },
+  { path: puzzleResultsPath, document: puzzleResults },
+]);
 
 console.log(`Exported ${aggregatedResults.length} model+size combinations to:`);
 console.log(`  ${resultsPath}`);
@@ -601,75 +660,5 @@ if (errorsByModel.length > 0) {
   console.log(`\nError Messages: ${totalErrors} total across ${errorsByModel.length} models`);
 }
 
-// Query and export raw results
-const rawResults = db
-  .query<RawRow, []>(
-    `
-    SELECT
-      model,
-      puzzle_id,
-      size,
-      timestamp,
-      reasoning,
-      correct,
-      status,
-      duration_ms,
-      tokens,
-      cost,
-      error_message,
-      raw_input,
-      raw_output,
-      ${optionalColumn("output_mode")},
-      ${optionalColumn("provider_name")},
-      ${optionalColumn("quantization")},
-      ${optionalColumn("generation_id")}
-      , ${optionalColumn("reasoning_tokens")}
-      , ${optionalColumn("finish_reason")}
-      , ${optionalColumn("answer_format")}
-    FROM runs
-    ORDER BY model, size, timestamp
-  `,
-  )
-  .all();
-
-// Transform to camelCase output format
-const rawResultsOutput: RawResults = {
-  timestamp: new Date().toISOString(),
-  runs: rawResults.map((row) => ({
-    model: row.model,
-    puzzleId: row.puzzle_id,
-    size: row.size,
-    timestamp: row.timestamp,
-    reasoning: row.reasoning === 1,
-    correct: correctRuns.has(`${row.model}\u0000${row.puzzle_id}`),
-    status: row.status,
-    durationMs: row.duration_ms,
-    tokens: row.tokens,
-    cost: row.cost,
-    errorMessage: row.error_message,
-    rawInput: row.raw_input,
-    rawOutput: row.raw_output,
-    outputMode: row.output_mode ?? "text",
-    harness: row.output_mode === null ? "v1.0" : "v1.2",
-    version: versionFor(row.model),
-    reasoningTokens: row.reasoning_tokens,
-    finishReason: row.finish_reason,
-    answerFormat: recordedAnswerFormat(row.answer_format),
-    providerName: row.provider_name,
-    quantization: row.quantization,
-    generationId: row.generation_id,
-  })),
-};
-
-// Write raw results to file
-await Bun.write(resultsRawPath, JSON.stringify(rawResultsOutput, null, 2));
-
-console.log(`\nExported ${rawResults.length} raw runs to:`);
-console.log(`  ${resultsRawPath}`);
-
-db.close();
-
-// --- Per-puzzle explorer export ---
-const { writePuzzleResultsExport } = await import("./puzzle-results-export");
-await writePuzzleResultsExport();
-// --- End per-puzzle explorer export ---
+console.log(`Exported ${rawResults.length} raw runs to: ${resultsRawPath}`);
+console.log(`Exported ${puzzleResults.puzzles.length} puzzles to: ${puzzleResultsPath}`);

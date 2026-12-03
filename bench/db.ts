@@ -20,25 +20,46 @@ export function openReadDb(): Database | null {
 export function openExportDb(): Database | null {
   const db = openReadDb();
   if (!db) return null;
-  const families = JSON.stringify(Object.keys(hiddenFamilies));
-  db.run(
-    `CREATE TEMP VIEW runs AS SELECT * FROM main.runs WHERE NOT EXISTS (
-      SELECT 1 FROM json_each('${families.replaceAll("'", "''")}') AS family
-      WHERE model = family.value OR model LIKE family.value || '-%'
-    )`,
-  );
-  return db;
+  try {
+    db.run("BEGIN");
+    const columns = readRunColumns(db);
+    const legacyColumns = [
+      "raw_input",
+      "raw_output",
+      "reasoning",
+      "output_mode",
+      "reasoning_tokens",
+      "finish_reason",
+      "answer_format",
+      "provider_name",
+      "quantization",
+      "generation_id",
+    ]
+      .filter((name) => !columns.has(name))
+      .map((name) => `, NULL AS ${name}`)
+      .join("");
+    const families = JSON.stringify(Object.keys(hiddenFamilies));
+    db.run(
+      `CREATE TEMP VIEW runs AS SELECT *${legacyColumns} FROM main.runs WHERE NOT EXISTS (
+        SELECT 1 FROM json_each('${families.replaceAll("'", "''")}') AS family
+        WHERE model = family.value OR model LIKE family.value || '-%'
+      )`,
+    );
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
 }
 
 // Select from legacy databases without migrating them. Missing metadata is NULL.
-export function optionalRunColumn(db: Database): (name: string) => string {
-  const columns = new Set(
+export function readRunColumns(db: Database): Set<string> {
+  return new Set(
     db
       .query<{ name: string }, []>("PRAGMA table_info(runs)")
       .all()
       .map(({ name }) => name),
   );
-  return (name) => (columns.has(name) ? name : `NULL AS ${name}`);
 }
 
 export function recordedAnswerFormat(value: string | null): AnswerFormat {
