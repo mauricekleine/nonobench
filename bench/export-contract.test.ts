@@ -125,7 +125,7 @@ test("temp export preserves committed fields and gives each variant one version"
 });
 
 test("a late installation error restores prior exports and releases their staging directories", () => {
-  const dir = mkdtempSync(join(tmpdir(), "nonobench-publication-"));
+  const dir = fs.realpathSync(mkdtempSync(join(tmpdir(), "nonobench-publication-")));
   const source = join(dir, "results.db");
   const summary = join(dir, "summary");
   const raw = join(dir, "raw");
@@ -152,6 +152,32 @@ test("a late installation error restores prior exports and releases their stagin
     publishExports(source, files);
     for (const file of files)
       expect(JSON.parse(fs.readFileSync(file.path, "utf8"))).toEqual(file.document);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("export destinations cannot replace the database or its SQLite journals", () => {
+  const dir = mkdtempSync(join(tmpdir(), "nonobench-export-destinations-"));
+  try {
+    const source = join(dir, "results.db");
+    const writer = new Database(source);
+    try {
+      writer.run("PRAGMA journal_mode=WAL");
+      writer.run("CREATE TABLE probe(value TEXT)");
+      writer.run("INSERT INTO probe VALUES ('preserved')");
+      const alias = join(dir, "journal-alias");
+      fs.symlinkSync(source + "-wal", alias);
+      for (const path of [source, source + "-wal", source + "-shm", source + "-journal", alias]) {
+        expect(() => publishExports(source, [{ path, document: {} }])).toThrow(
+          "points to a source database file",
+        );
+      }
+      using reader = new Database(source, { readonly: true });
+      expect(reader.query("SELECT value FROM probe").get()).toEqual({ value: "preserved" });
+    } finally {
+      writer.close();
+    }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

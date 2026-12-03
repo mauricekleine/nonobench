@@ -11,6 +11,7 @@ function existingFile(path: string) {
 // another publisher of that path. Never remove a directory owned by another run.
 export function publishExports(sourcePath: string, files: { path: string; document: unknown }[]) {
   const source = fs.realpathSync(sourcePath);
+  const databaseFiles = new Set([source, source + "-wal", source + "-shm", source + "-journal"]);
   const stages: { target: string; dir: string; existed: boolean; installed: boolean }[] = [];
   const recoveryDirs = new Set<string>();
   try {
@@ -20,8 +21,8 @@ export function publishExports(sourcePath: string, files: { path: string; docume
       const target = fs.lstatSync(absolute, { throwIfNoEntry: false })
         ? fs.realpathSync(absolute)
         : join(fs.realpathSync(dirname(absolute)), basename(absolute));
-      if (target === source)
-        throw new Error(`Export destination points to the source database: ${target}`);
+      if (databaseFiles.has(target))
+        throw new Error(`Export destination points to a source database file: ${target}`);
       const dir = join(dirname(target), `.${basename(target)}.publishing`);
       fs.mkdirSync(dir);
       const stage = { target, dir, existed: false, installed: false };
