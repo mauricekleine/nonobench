@@ -11,6 +11,10 @@ export type PuzzleRun = {
   tokens: number;
   cost: number;
   durationMs: number;
+  harness?: string;
+  providerName?: string | null;
+  quantization?: string | null;
+  generationId?: string | null;
 };
 export type PuzzleResult = {
   id: string;

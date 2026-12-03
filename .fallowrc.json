@@ -4,6 +4,7 @@
   "rulePacks": [
     ".fallow-rules/effort-refresh.json",
     ".fallow-rules/answer-assessment.json",
-    ".fallow-rules/export-snapshot.json"
+    ".fallow-rules/export-snapshot.json",
+    ".fallow-rules/puzzle-outcomes.json"
   ]
 }

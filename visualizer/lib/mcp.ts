@@ -18,8 +18,13 @@ import {
 } from "@/lib/data";
 import { checkClues } from "@/lib/nonogram";
 import { parseCommaList, validateFilters, type Filters } from "@/lib/leaderboard";
-import { filteredModelIds, loadPuzzleResults } from "@/lib/puzzle-results-server";
-import { runState } from "@/lib/puzzle-insights";
+import {
+  modelPuzzlesOutput,
+  puzzleResultsInput,
+  puzzleResultsOutput,
+  puzzleResultsSearch,
+} from "@/lib/puzzle-results-contract";
+import { getModelPuzzles, getPuzzleResults } from "@/lib/puzzle-results-server";
 
 export const MCP_SERVER_INFO = { name: "nonobench", title: "Nonobench", version: "1.1.0" };
 export const MCP_MAX_TOOL_INPUT_ELEMENTS = 22; // The largest valid input has one key and 20 model IDs, with one spare element.
@@ -105,37 +110,6 @@ const checkOutput = z.looseObject({
   error: z.string().optional(),
   rowViolations: z.array(z.unknown()),
   columnViolations: z.array(z.unknown()),
-});
-const puzzleResultsOutput = z.object({
-  updatedAt: z.string(),
-  puzzleId: z.string(),
-  index: z.number(),
-  size: z.string(),
-  attempts: z.number(),
-  solved: z.number(),
-  runs: z.array(
-    z.looseObject({
-      model: z.string(),
-      correct: z.boolean(),
-      status: z.string(),
-      displayName: z.string(),
-      answer: z.string().nullable().optional(),
-    }),
-  ),
-});
-const modelPuzzlesOutput = z.object({
-  model: z.string(),
-  displayName: z.string(),
-  solved: z.number(),
-  attempted: z.number(),
-  puzzles: z.array(
-    z.looseObject({
-      id: z.string(),
-      index: z.number(),
-      size: z.string(),
-      state: z.enum(["solved", "wrong", "cut-off", "not-run"]),
-    }),
-  ),
 });
 const runsOutput = z.object({
   total: z.number(),
@@ -370,67 +344,13 @@ export function createMcpServer() {
     {
       title: "Get puzzle results",
       description: "Per-model outcomes for one puzzle. Answers are omitted unless requested.",
-      inputSchema: z.object({
-        id: z.string().describe("Puzzle id from list_puzzles"),
-        provider: z
-          .string()
-          .optional()
-          .describe("Comma-separated provider ids; empty means no filter"),
-        family: z.string().optional().describe("Comma-separated family ids; empty means no filter"),
-        effort: z.string().optional().describe("best, all (default), or one effort level"),
-        reasoning: reasoningFilter,
-        open_weights: openWeightsFilter,
-        include_answers: z.boolean().optional().describe("Include each model's answer grid"),
-      }),
+      inputSchema: puzzleResultsInput,
       outputSchema: puzzleResultsOutput,
       annotations: readOnly("Get puzzle results"),
     },
-    async ({ id, provider, family, effort, reasoning, open_weights, include_answers }) => {
-      if (!getPuzzle(id)) return failure(`Unknown puzzle "${id}".`);
-      const filters: Filters = {
-        providers: parseCommaList(provider),
-        families: parseCommaList(family),
-        effort: effort?.trim() || "all",
-        reasoning,
-        openWeights: open_weights,
-      };
-      const invalid = validateFilters(
-        getVariants().map((model) => ({
-          ...model,
-          family: model.family ?? model.model,
-          effort: model.effort ?? "none",
-          provider: model.provider ?? "",
-        })),
-        filters,
-        SIZES,
-      );
-      if (invalid) return failure(invalid);
-      const puzzle = (await loadPuzzleResults()).puzzles.find((entry) => entry.id === id);
-      if (!puzzle) return failure(`No results for puzzle "${id}".`);
-      const selected = filteredModelIds(filters, puzzle.size);
-      const runs = puzzle.runs
-        .filter((run) => selected.has(run.model))
-        .map((run) => {
-          const model = getVariants().find((entry) => entry.model === run.model);
-          const { answer, ...rest } = run;
-          return {
-            ...rest,
-            displayName: model?.displayName ?? run.model,
-            family: model?.family ?? run.model,
-            effort: model?.effort ?? null,
-            provider: model?.provider ?? null,
-            ...(include_answers ? { answer } : {}),
-          };
-        });
-      return result({
-        updatedAt: RESULTS_TIMESTAMP,
-        puzzleId: id,
-        index: puzzle.index,
-        size: puzzle.size,
-        attempts: runs.length,
-        solved: runs.filter((run) => run.correct).length,
-        runs,
-      });
+    async ({ id, ...filters }) => {
+      const outcome = await getPuzzleResults(id, puzzleResultsSearch(filters));
+      return "error" in outcome ? failure(outcome.error) : result(outcome.data);
     },
   );
 
@@ -448,33 +368,8 @@ export function createMcpServer() {
       annotations: readOnly("Get model puzzles"),
     },
     async ({ model }) => {
-      const metadata = getModel(model);
-      if (!metadata) return failure(`Unknown model "${model}".`);
-      const puzzles = (await loadPuzzleResults()).puzzles.map((puzzle) => {
-        const run = puzzle.runs.find((entry) => entry.model === model);
-        return {
-          id: puzzle.id,
-          index: puzzle.index,
-          size: puzzle.size,
-          solveRate: puzzle.solveRate,
-          state: runState(run),
-          ...(run
-            ? {
-                correct: run.correct,
-                status: run.status,
-                cost: run.cost,
-                durationMs: run.durationMs,
-              }
-            : {}),
-        };
-      });
-      return result({
-        model,
-        displayName: metadata.displayName,
-        solved: puzzles.filter((puzzle) => puzzle.state === "solved").length,
-        attempted: puzzles.filter((puzzle) => puzzle.state !== "not-run").length,
-        puzzles,
-      });
+      const outcome = await getModelPuzzles(model);
+      return "error" in outcome ? failure(outcome.error) : result(outcome.data);
     },
   );
 

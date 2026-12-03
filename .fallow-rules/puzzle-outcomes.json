@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "name": "puzzle-outcomes",
+  "rules": [
+    {
+      "id": "use-outcome-queries",
+      "kind": "banned-import",
+      "files": ["visualizer/server/api.ts", "visualizer/lib/mcp.ts"],
+      "specifiers": [
+        "@/lib/assets",
+        "../lib/assets",
+        "./assets",
+        "@/public/puzzle-results.json",
+        "../public/puzzle-results.json"
+      ],
+      "message": "Use getPuzzleResults or getModelPuzzles from lib/puzzle-results-server.",
+      "severity": "error"
+    }
+  ]
+}

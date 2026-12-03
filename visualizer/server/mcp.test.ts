@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
@@ -8,6 +8,8 @@ import {
 } from "@modelcontextprotocol/client";
 
 import { MCP_MAX_TOOL_INPUT_ELEMENTS } from "@/lib/mcp";
+import { listPuzzles } from "@/lib/data";
+import { webMcpPuzzleResults } from "@/lib/webmcp-puzzle-results";
 
 import { MCP_MAX_REQUEST_BODY_SIZE } from "./mcp";
 import { site } from "./test-site";
@@ -116,6 +118,26 @@ test("2026 client discovers without initialize, lists the stable catalog and cal
       .map(([name]) => `${tool.name}.${name}`),
   );
   expect(undescribed).toEqual([]);
+  const puzzleTool = listed.tools.find((tool) => tool.name === "get_puzzle_results");
+  expect(puzzleTool?.inputSchema).toMatchObject({
+    additionalProperties: false,
+    properties: { version: { type: "string" }, min_correct: { type: "integer", minimum: 0 } },
+  });
+  expect(puzzleTool?.inputSchema.properties).not.toHaveProperty("size");
+  expect(puzzleTool?.outputSchema).toMatchObject({
+    properties: {
+      runs: {
+        items: {
+          properties: {
+            harness: { description: expect.any(String) },
+            providerName: { description: expect.any(String) },
+            quantization: { description: expect.any(String) },
+            generationId: { description: expect.any(String) },
+          },
+        },
+      },
+    },
+  });
   const call = async (name: string, args: Record<string, unknown>) => {
     const answer = await client.callTool({ name, arguments: args });
     expect(answer.isError).not.toBe(true);
@@ -244,6 +266,173 @@ test("2025 initialize still connects to the same endpoint", async () => {
   expect(methods[0]).toBe("initialize");
   expect(contentTypes[0]).toStartWith("text/event-stream");
   expect((await client.listTools()).tools).toHaveLength(11);
+});
+
+const standardPuzzle = listPuzzles("5x5")[0].id;
+const hardPuzzle = listPuzzles("20x20")[0].id;
+
+test.each([
+  ["2026", true],
+  ["2025", false],
+] as const)("%s MCP and REST return the same puzzle and model outcomes", async (_, modern) => {
+  const client = await connect(modern, []);
+  const call = (name: string, args: Record<string, unknown>) =>
+    client.callTool({ name, arguments: args });
+  const outcomes = async (
+    id: string,
+    filters: Record<string, string | boolean | number | undefined>,
+  ) => {
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters))
+      if (value !== undefined) search.set(key, String(value));
+    const rest = await site(`/api/v1/puzzles/${id}/results?${search}`);
+    expect(rest.status).toBe(200);
+    const body = await rest.json();
+    const mcp = await call("get_puzzle_results", { id, ...filters });
+    expect(mcp.isError).not.toBe(true);
+    const structured = mcp.structuredContent as { attempts?: number } | undefined;
+    expect({ filters, attempts: structured?.attempts }).toEqual({
+      filters,
+      attempts: body.attempts,
+    });
+    expect(mcp.structuredContent).toEqual(body);
+    expect(JSON.parse((mcp.content[0] as { text: string }).text)).toEqual(body);
+    return body;
+  };
+
+  const all = await outcomes(standardPuzzle, {});
+  expect(all.attempts).toBeGreaterThan(0);
+  for (const filters of [
+    { version: "1.0" },
+    { min_correct: 25 },
+    { provider: " openai, anthropic " },
+    { family: "gpt-6-sol" },
+    { effort: "best" },
+    { effort: "high" },
+    { reasoning: false },
+    { open_weights: true },
+    { version: "1.0,1.2", reasoning: true, open_weights: false, min_correct: 1 },
+  ]) {
+    const subset = await outcomes(standardPuzzle, filters);
+    expect(subset.attempts).toBeGreaterThan(0);
+    expect(subset.attempts).toBeLessThan(all.attempts);
+  }
+  expect(
+    await outcomes(standardPuzzle, { provider: " , ", family: "", version: ",", effort: " " }),
+  ).toEqual(all);
+  expect(await outcomes(standardPuzzle, { include_answers: false, min_correct: 0 })).toEqual(all);
+  const withAnswers = await outcomes(standardPuzzle, { include_answers: true });
+  expect(withAnswers.runs.some((run: { answer: string | null }) => run.answer === null)).toBe(true);
+  expect(
+    withAnswers.runs.some((run: { answer: string | null }) => typeof run.answer === "string"),
+  ).toBe(true);
+  const withoutAnswers = withAnswers.runs.map(({ answer, ...run }: { answer: string | null }) => {
+    expect(answer).toBeDefined();
+    return run;
+  });
+  expect(all.runs).toEqual(withoutAnswers);
+
+  expect((await outcomes(hardPuzzle, { effort: "best", min_correct: 1 })).attempts).toBeGreaterThan(
+    0,
+  );
+  expect(await outcomes(hardPuzzle, { min_correct: 11 })).toMatchObject({
+    attempts: 0,
+    solved: 0,
+    runs: [],
+  });
+
+  for (const model of ["claude-opus-5.5-high", "gpt-6-sol-high"]) {
+    const rest = await site(`/api/v1/models/${model}/puzzles`);
+    expect(rest.status).toBe(200);
+    const body = await rest.json();
+    const mcp = await call("get_model_puzzles", { model });
+    expect(mcp.structuredContent).toEqual(body);
+    expect(JSON.parse((mcp.content[0] as { text: string }).text)).toEqual(body);
+  }
+});
+
+test("puzzle outcome tools explicitly reject unknown entities and unsupported input", async () => {
+  const client = await connect(true, []);
+  for (const [arguments_, message] of [
+    [{ id: "unknown" }, "Unknown puzzle"],
+    [{ id: standardPuzzle, version: "9.9" }, "Unknown version"],
+    [{ id: standardPuzzle, provider: "unknown" }, "Unknown provider"],
+    [{ id: standardPuzzle, family: "unknown" }, "Unknown family"],
+    [{ id: standardPuzzle, effort: "unknown" }, "Unknown effort"],
+    [{ id: standardPuzzle, min_correct: -1 }, "min_correct"],
+    [{ id: standardPuzzle, min_correct: 0.5 }, "min_correct"],
+    [{ id: standardPuzzle, min_correct: Number.MAX_SAFE_INTEGER + 1 }, "min_correct"],
+    [{ id: standardPuzzle, reasoning: "false" }, "reasoning"],
+    [{ id: standardPuzzle, include_answers: "true" }, "include_answers"],
+    [{ id: standardPuzzle, size: "5x5" }, "size"],
+    [{ id: standardPuzzle, minCorrect: 25 }, "minCorrect"],
+  ] as const) {
+    const result = await client.callTool({ name: "get_puzzle_results", arguments: arguments_ });
+    expect(result.isError).toBe(true);
+    expect(result.content[0]).toMatchObject({ text: expect.stringContaining(message) });
+  }
+  const unknown = await client.callTool({
+    name: "get_model_puzzles",
+    arguments: { model: "unknown" },
+  });
+  expect(unknown.isError).toBe(true);
+  expect(unknown.content[0]).toMatchObject({ text: 'Unknown model "unknown".' });
+});
+
+test("the WebMCP puzzle tool advertises effective filters and forwards them to REST", async () => {
+  const input = {
+    id: standardPuzzle,
+    provider: "openai,anthropic",
+    family: "gpt-6-sol",
+    version: "1.2",
+    effort: "best",
+    reasoning: true,
+    open_weights: false,
+    min_correct: 1,
+    include_answers: true,
+  };
+  expect(Object.keys(webMcpPuzzleResults.inputSchema.properties ?? {}).sort()).toEqual(
+    Object.keys(input).sort(),
+  );
+  expect(webMcpPuzzleResults.inputSchema).toMatchObject({
+    required: ["id"],
+    additionalProperties: false,
+    properties: { min_correct: { type: "integer", minimum: 0 } },
+  });
+  const path = `/api/v1/puzzles/${standardPuzzle}/results`;
+  const expected = await (
+    await site(
+      `${path}?provider=openai%2Canthropic&family=gpt-6-sol&version=1.2&effort=best&reasoning=true&open_weights=false&min_correct=1&include_answers=true`,
+    )
+  ).json();
+  expect(expected.attempts).toBeGreaterThan(0);
+
+  const browserFetch = spyOn(globalThis, "fetch").mockImplementation(
+    Object.assign((request: RequestInfo | URL) => site(String(request)), {
+      preconnect: fetch.preconnect,
+    }),
+  );
+  try {
+    const result = await webMcpPuzzleResults.execute(input);
+    expect(result.isError).toBeUndefined();
+    expect(JSON.parse(result.content[0].text)).toEqual(expected);
+    const forwarded = new URL(String(browserFetch.mock.calls[0][0]), url);
+    expect(forwarded.pathname).toBe(path);
+    const { id, ...filters } = input;
+    expect(Object.fromEntries(forwarded.searchParams)).toEqual(
+      Object.fromEntries(Object.entries(filters).map(([key, value]) => [key, String(value)])),
+    );
+
+    const invalid = await webMcpPuzzleResults.execute({ id, size: "5x5" });
+    expect(invalid.isError).toBe(true);
+    expect(invalid.content[0].text).toContain("size");
+    expect(browserFetch).toHaveBeenCalledTimes(1);
+    const unknown = await webMcpPuzzleResults.execute({ id: "unknown" });
+    expect(unknown.isError).toBe(true);
+    expect(JSON.parse(unknown.content[0].text)).toEqual({ error: 'Unknown puzzle "unknown".' });
+  } finally {
+    browserFetch.mockRestore();
+  }
 });
 
 test("GET and DELETE stay method not allowed", async () => {
