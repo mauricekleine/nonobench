@@ -5,6 +5,7 @@ import type { LanguageModel } from "ai";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import effortEvidence from "./effort-levels.json";
+import { refreshableFamilies, type RefreshableFamily } from "./refreshable-families";
 
 // Bun's fetch aborts after 300s without the response headers arriving, and some
 // providers stay silent while a model thinks, which failed every Muse Spark run
@@ -123,40 +124,36 @@ export function outputModeFor(model: Model): OutputMode {
   return model.outputMode ?? "json_schema";
 }
 
-// Meta's API ends Muse Spark requests at about five minutes (no generation in
-// OpenRouter's activity log ever exceeded 298s, and cut-off requests were never
-// billed or marked cancelled), so longer attempts cannot finish.
-const MUSE_TIME_LIMIT = {
-  seconds: 300,
-  note: "Meta's API ends requests after about 5 minutes, before the model answered",
-};
-
-// A reasoning variant at an explicit effort, named "<family>-<effort>".
-function reasoningModel(id: string, family: string, effort: string): Model {
+function refreshableModel(
+  family: string,
+  config: RefreshableFamily,
+  effort: string,
+  options: Pick<Model, "allowZeroReasoning"> = {},
+): Model {
+  const isDefault = effort === "default";
+  const { modelId, nativeLevels: _nativeLevels, ...settings } = config;
   return {
-    llm: pinnedModel(id, {
+    ...settings,
+    llm: pinnedModel(modelId, {
       ...defaultProviderOptions,
-      extraBody: { reasoning: { effort, exclude: true } },
+      extraBody: {
+        reasoning: isDefault ? { enabled: true, exclude: true } : { effort, exclude: true },
+      },
     }),
-    name: `${family}-${effort}`,
+    name: isDefault ? family : `${family}-${effort}`,
     family,
     effort,
     reasoning: true,
+    ...options,
   };
 }
 
-// Reasoning on at the provider's default, for models without effort control.
-function defaultReasoningModel(id: string, family: string): Model {
-  return {
-    llm: pinnedModel(id, {
-      ...defaultProviderOptions,
-      extraBody: { reasoning: { enabled: true, exclude: true } },
-    }),
-    name: family,
-    family,
-    effort: "default",
-    reasoning: true,
-  };
+function historicalEffort(
+  family: keyof typeof refreshableFamilies,
+  effort: string,
+  options?: Pick<Model, "allowZeroReasoning">,
+): Model {
+  return refreshableModel(family, refreshableFamilies[family], effort, options);
 }
 
 const configuredModels: Model[] = (
@@ -711,45 +708,25 @@ const configuredModels: Model[] = (
     // outputMode "text": a 5x5 A/B (same prompt, 10 puzzles) showed structured
     // output costing these models 3+ puzzles (Qwen 3.8 Max 0 vs 10, Qwen 3.8
     // Flash 2 vs 10, Mistral Medium 3.5 6 vs 9, Claude Fable 5.1 6 vs 9).
-    reasoningModel("anthropic/claude-opus-5.5", "claude-opus-5.5", "low"),
-    {
-      ...reasoningModel("anthropic/claude-fable-5.1", "claude-fable-5.1", "low"),
-      outputMode: "text",
-    },
-    reasoningModel("openai/gpt-6-sol", "gpt-6-sol", "low"),
-    reasoningModel("openai/gpt-6-luna", "gpt-6-luna", "low"),
-    reasoningModel("openai/gpt-6-astra", "gpt-6-astra", "low"),
-    reasoningModel("google/gemini-3.8-flash", "gemini-3.8-flash", "low"),
-    reasoningModel("x-ai/grok-4.7", "grok-4.7", "low"),
-    {
-      ...reasoningModel("deepseek/deepseek-v4-pro-0813", "deepseek-v4-pro", "low"),
-      outputMode: "text",
-    },
-    {
-      ...reasoningModel("deepseek/deepseek-v4.1-flash", "deepseek-v4.1-flash", "low"),
-      outputMode: "text",
-    },
-    { ...reasoningModel("qwen/qwen3.8-max-0902", "qwen3.8-max", "low"), outputMode: "text" },
-    { ...reasoningModel("z-ai/glm-5.3", "glm-5.3", "low"), outputMode: "text" },
-    { ...reasoningModel("z-ai/glm-5.3-flash", "glm-5.3-flash", "low"), outputMode: "text" },
+    historicalEffort("claude-opus-5.5", "low"),
+    historicalEffort("claude-fable-5.1", "low"),
+    historicalEffort("gpt-6-sol", "low"),
+    historicalEffort("gpt-6-luna", "low"),
+    historicalEffort("gpt-6-astra", "low"),
+    historicalEffort("gemini-3.8-flash", "low"),
+    historicalEffort("grok-4.7", "low"),
+    historicalEffort("deepseek-v4-pro", "low"),
+    historicalEffort("deepseek-v4.1-flash", "low"),
+    historicalEffort("qwen3.8-max", "low"),
+    historicalEffort("glm-5.3", "low"),
+    historicalEffort("glm-5.3-flash", "low"),
     // Moonshot's endpoint answered 0/30 with schema-forced output (short reasoning); text mode like DeepSeek/GLM.
-    { ...reasoningModel("moonshotai/kimi-k3", "kimi-k3", "low"), outputMode: "text" },
-    {
-      ...reasoningModel("meta/muse-spark-1.3", "muse-spark-1.3", "low"),
-      outputMode: "text",
-      stream: true,
-      providerTimeLimit: MUSE_TIME_LIMIT,
-    },
-    {
-      ...reasoningModel("mistralai/mistral-medium-3-5", "mistral-medium-3.5", "low"),
-      outputMode: "text",
-    },
+    historicalEffort("kimi-k3", "low"),
+    historicalEffort("muse-spark-1.3", "low"),
+    historicalEffort("mistral-medium-3.5", "low"),
     // Mistral Medium 3.5 only exposes "high" or "none" (bench/effort-levels.json);
     // the earlier "low" request may have been served at the default (high).
-    {
-      ...reasoningModel("mistralai/mistral-medium-3-5", "mistral-medium-3.5", "high"),
-      outputMode: "text",
-    },
+    historicalEffort("mistral-medium-3.5", "high"),
     // Muse Spark: Meta caps non-streaming requests at ~5 minutes (504; streaming
     // is exempt per its docs), and schema-constrained responses still hit the
     // cap through OpenRouter, so it streams in text mode. Its 5x5 A/B showed no
@@ -757,68 +734,56 @@ const configuredModels: Model[] = (
     // Effort ladder, step 1: the cheapest promising models at medium effort.
     // DeepSeek V4 and Kimi K3 expose only low/high/max (bench/effort-levels.json), so
     // their earlier "medium" variants were retired when they moved to first-party.
-    reasoningModel("google/gemini-3.8-flash", "gemini-3.8-flash", "medium"),
-    reasoningModel("openai/gpt-6-sol", "gpt-6-sol", "medium"),
-    {
-      ...reasoningModel("meta/muse-spark-1.3", "muse-spark-1.3", "medium"),
-      outputMode: "text",
-      stream: true,
-      providerTimeLimit: MUSE_TIME_LIMIT,
-    },
+    historicalEffort("gemini-3.8-flash", "medium"),
+    historicalEffort("gpt-6-sol", "medium"),
+    historicalEffort("muse-spark-1.3", "medium"),
     // Effort ladder, step 2: step 1 gained 2+ puzzles (Sol 17 to 21, Gemini
     // 3.8 Flash 11 to 20), plus a first step for the pricier leaders.
-    reasoningModel("openai/gpt-6-sol", "gpt-6-sol", "high"),
-    reasoningModel("google/gemini-3.8-flash", "gemini-3.8-flash", "high"),
-    reasoningModel("x-ai/grok-4.7", "grok-4.7", "medium"),
-    reasoningModel("openai/gpt-6-astra", "gpt-6-astra", "medium"),
+    historicalEffort("gpt-6-sol", "high"),
+    historicalEffort("gemini-3.8-flash", "high"),
+    historicalEffort("grok-4.7", "medium"),
+    historicalEffort("gpt-6-astra", "medium"),
     // Effort ladder, step 3: Sol gained 5 at high; Opus gets its first step.
-    reasoningModel("openai/gpt-6-sol", "gpt-6-sol", "xhigh"),
-    reasoningModel("anthropic/claude-opus-5.5", "claude-opus-5.5", "medium"),
+    historicalEffort("gpt-6-sol", "xhigh"),
+    historicalEffort("claude-opus-5.5", "medium"),
     // Step 4: Opus gained 9 at medium (18 to 27); Sol lost 2 at xhigh and stops.
-    reasoningModel("anthropic/claude-opus-5.5", "claude-opus-5.5", "high"),
+    historicalEffort("claude-opus-5.5", "high"),
     // Reader request (r/LocalLLaMA, V1.2 launch): is GPT-5.6 Sol better than
     // GPT-6 Sol? Full ladder at the same levels, from effort-levels.json.
-    reasoningModel("openai/gpt-5.6-sol", "gpt-5.6-sol", "low"),
+    historicalEffort("gpt-5.6-sol", "low"),
     // Reader run (r/LocalLLaMA): Qwen3.8 27B scored 7/10/16 at low/medium/xhigh
     // on their machine. Re-run here so every answer is stored and inspectable.
     // Its three OpenRouter levels are Qwen's native ones.
-    { ...reasoningModel("qwen/qwen3.8-27b", "qwen3.8-27b", "low"), outputMode: "text" },
+    historicalEffort("qwen3.8-27b", "low"),
     // New release (2026-09-28): full ladder, the natural comparison to Opus 5.5
     // at half the price. Anthropic's endpoint supports structured outputs.
-    reasoningModel("anthropic/claude-sonnet-5.5", "claude-sonnet-5.5", "low"),
+    historicalEffort("claude-sonnet-5.5", "low"),
     // New release (2026-09-30): GPT-6.1 Sol, full ladder to compare with GPT-6 Sol.
-    reasoningModel("openai/gpt-6.1-sol", "gpt-6.1-sol", "low"),
+    historicalEffort("gpt-6.1-sol", "low"),
     // New release (2026-10-07): Claude Haiku 5.5, full ladder to compare with
     // Sonnet 5.5 at a twentieth of the price. Anthropic's endpoint supports structured outputs.
-    reasoningModel("anthropic/claude-haiku-5.5", "claude-haiku-5.5", "low"),
+    historicalEffort("claude-haiku-5.5", "low"),
     // New release (2026-10-12): Muse Wonder, full ladder to compare with Muse
     // Spark 1.3. Meta caps non-streaming requests like Spark's, so it streams in
     // text mode. Its streams have no time limit: they stay open through 600s+
     // without data (OpenRouterTeam/ai-sdk-provider#579).
-    {
-      ...reasoningModel("meta/muse-wonder", "muse-wonder", "low"),
-      outputMode: "text",
-      stream: true,
-    },
+    historicalEffort("muse-wonder", "low"),
     // New release (2026-10-13): Gemini 4 Argon, Google's new flagship, full
     // ladder to compare with GPT-6.1 Sol and Claude Sonnet 5.5 at the same price.
     // AI Studio's endpoint supports structured outputs. At "low" it answers
     // without thinking (0 reasoning tokens, also in text mode); recorded as is.
-    {
-      ...reasoningModel("google/gemini-4-argon", "gemini-4-argon", "low"),
-      allowZeroReasoning: true,
-    },
+    historicalEffort("gemini-4-argon", "low", { allowZeroReasoning: true }),
     // New release (2026-10-23): Kimi K3.1 Pro, full ladder to compare with
     // Kimi K3. Text mode like K3, whose schema-forced output scored 0/30 on the same endpoint.
-    { ...reasoningModel("moonshotai/kimi-k3.1-pro", "kimi-k3.1-pro", "low"), outputMode: "text" },
+    historicalEffort("kimi-k3.1-pro", "low"),
     // New release (2026-10-26): GPT-6.1 Terra, full ladder to compare with
     // GPT-6.1 Sol at half the price. OpenAI's endpoint supports structured outputs.
-    reasoningModel("openai/gpt-6.1-terra", "gpt-6.1-terra", "low"),
+    historicalEffort("gpt-6.1-terra", "low"),
     // No effort control on OpenRouter: reasoning on at the provider default.
-    { ...defaultReasoningModel("qwen/qwen3.8-flash", "qwen3.8-flash"), outputMode: "text" },
-    defaultReasoningModel("xiaomi/mimo-v2.6-pro", "mimo-v2.6-pro"),
-    defaultReasoningModel("xiaomi/mimo-v2.6-flash", "mimo-v2.6-flash"),
-    defaultReasoningModel("bytedance-seed/seed-2-1-turbo", "seed-2.1-turbo"),
+    historicalEffort("qwen3.8-flash", "default"),
+    historicalEffort("mimo-v2.6-pro", "default"),
+    historicalEffort("mimo-v2.6-flash", "default"),
+    historicalEffort("seed-2.1-turbo", "default"),
     // minimax/minimax-m3 is left out: every endpoint that enforces the schema
     // (Together, CoreWeave) drops reasoning, so it cannot be measured fairly.
     // These makers' advertised first-party endpoints do not support structured
@@ -833,34 +798,27 @@ const configuredModels: Model[] = (
     : model,
 );
 
-const effortFamilies = effortEvidence.families as Record<
-  string,
-  { modelId: string; levels: string[] }
->;
+const effortFamilies: Record<string, { modelId: string; levels: string[] }> =
+  effortEvidence.families;
+const familyConfigs: Record<string, RefreshableFamily | undefined> = refreshableFamilies;
 const configuredNames = new Set(configuredModels.map((model) => model.name));
+const historicalFamilies = new Set(configuredModels.map((model) => model.family));
 const addedModels: Model[] = [];
+// Keep the evidence order for the runner's model listing.
 for (const [family, evidence] of Object.entries(effortFamilies)) {
-  const representative = configuredModels.find(
-    (model) => model.family === family && model.llm.modelId === evidence.modelId,
-  );
-  if (!representative) throw new Error(`No configured model for effort evidence: ${family}`);
-  const settings = (representative.llm as { settings?: OpenRouterChatSettings }).settings;
-  if (!settings) throw new Error(`Missing provider settings for ${family}`);
-  for (const effort of evidence.levels) {
-    const name = `${family}-${effort}`;
-    if (configuredNames.has(name)) continue;
-    addedModels.push({
-      ...representative,
-      llm: pinnedModel(evidence.modelId, {
-        ...settings,
-        extraBody: { ...settings.extraBody, reasoning: { effort, exclude: true } },
-      }),
-      name,
-      effort,
-      reasoning: true,
-      allowZeroReasoning: false,
-    });
-    configuredNames.add(name);
+  const config = familyConfigs[family];
+  if (!config || config.modelId !== evidence.modelId) {
+    throw new Error(
+      `No matching refreshable family for effort evidence: ${family} (${evidence.modelId})`,
+    );
+  }
+  const efforts =
+    evidence.levels.length || historicalFamilies.has(family) ? evidence.levels : ["default"];
+  for (const effort of efforts) {
+    const variant = refreshableModel(family, config, effort, { allowZeroReasoning: false });
+    if (configuredNames.has(variant.name)) continue;
+    addedModels.push(variant);
+    configuredNames.add(variant.name);
   }
 }
 export const NEW_VARIANT_NAMES = new Set(addedModels.map((model) => model.name));

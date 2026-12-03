@@ -23,3 +23,6 @@ jobs:
         env:
           FALLOW_AUDIT_BASE: ${{ github.event.pull_request.base.sha }}
         run: bun run architecture
+      - name: Check bench behavior
+        working-directory: bench
+        run: bun run typecheck && bun test

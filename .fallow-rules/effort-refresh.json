@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "name": "effort-refresh",
+  "description": "Refresh can bootstrap a family before its evidence exists. Remove this rule if the runner no longer reads effort evidence.",
+  "rules": [
+    {
+      "id": "keep-producer-independent",
+      "kind": "banned-import",
+      "files": ["bench/refresh-effort-levels.ts", "bench/refreshable-families.ts"],
+      "specifiers": ["./constants", "./constants.ts", "./effort-levels.json"],
+      "severity": "error",
+      "message": "Use the family declarations and catalog response to produce effort evidence."
+    }
+  ]
+}

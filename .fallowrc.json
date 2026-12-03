@@ -1,3 +1,4 @@
 {
-  "$schema": "./node_modules/fallow/schema.json"
+  "$schema": "./node_modules/fallow/schema.json",
+  "rulePacks": [".fallow-rules/effort-refresh.json"]
 }
