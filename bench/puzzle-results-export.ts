@@ -1,8 +1,8 @@
 import { fileURLToPath } from "node:url";
 import { PUZZLES } from "../visualizer/components/puzzles";
 import { parseClues } from "../visualizer/lib/nonogram";
-import { getPuzzleId, openExportDb } from "./db";
-import { claimsNoSolution, extractOutputSolution, gradeOutput, structuredRows } from "./grade";
+import { getPuzzleId, openExportDb, optionalRunColumn, recordedAnswerFormat } from "./db";
+import { assessAnswer, type AnswerAssessment } from "./grade";
 import { solveByLines } from "./line-solver";
 import { MULTIPLE_SOLUTION_PUZZLE_NUMBERS } from "./puzzles-check";
 
@@ -15,6 +15,7 @@ type PuzzleRunRow = {
   cost: number;
   duration_ms: number;
   output_mode: string | null;
+  answer_format: string | null;
   provider_name: string | null;
   quantization: string | null;
   generation_id: string | null;
@@ -26,7 +27,7 @@ type PuzzleResultRun = {
   correct: boolean;
   answer: string | null;
   // Why there is no overlayable answer (absent when `answer` is set).
-  answerIssue?: AnswerIssue;
+  answerIssue?: NonNullable<AnswerAssessment["missing"]>["answerIssue"];
   // Cells in the extracted grid when it has the wrong size.
   answerCells?: number;
   tokens: number;
@@ -52,40 +53,6 @@ type PuzzleResult = {
   runs: PuzzleResultRun[];
 };
 
-type AnswerIssue = "no-solution-claimed" | "empty" | "no-grid" | "wrong-size";
-
-// Classify a run without an overlayable grid, so the explorer can say what
-// the model actually did instead of a generic "no usable grid".
-function answerIssue(
-  rawOutput: string | null,
-  extracted: string | null,
-  cells: number,
-): { answerIssue: AnswerIssue; answerCells?: number } {
-  if (extracted && extracted.length !== cells)
-    return { answerIssue: "wrong-size", answerCells: extracted.length };
-  if (claimsNoSolution(rawOutput)) return { answerIssue: "no-solution-claimed" };
-  // Malformed row arrays are never repaired into a grid; report their size.
-  const rows = structuredRows(rawOutput);
-  if (rows?.length)
-    return { answerIssue: "wrong-size", answerCells: rows.join("").replace(/[^01]/g, "").length };
-  let text = rawOutput ?? "";
-  try {
-    const parsed: unknown = JSON.parse(text);
-    if (
-      parsed &&
-      typeof parsed === "object" &&
-      "solution" in parsed &&
-      typeof parsed.solution === "string"
-    )
-      text = parsed.solution;
-  } catch {
-    // Free-text answer.
-  }
-  if (!text.trim()) return { answerIssue: "empty" };
-  if (/^\s*0\s*$/.test(text)) return { answerIssue: "no-solution-claimed" };
-  return { answerIssue: "no-grid" };
-}
-
 type PuzzleResults = {
   timestamp: string;
   puzzles: PuzzleResult[];
@@ -97,16 +64,10 @@ export async function writePuzzleResultsExport(): Promise<void> {
   if (!db) throw new Error("Database does not exist");
 
   try {
-    const columns = new Set(
-      db
-        .query<{ name: string }, []>("PRAGMA table_info(runs)")
-        .all()
-        .map((column) => column.name),
-    );
-    const optionalColumn = (name: string) => (columns.has(name) ? name : `NULL AS ${name}`);
+    const optionalColumn = optionalRunColumn(db);
     const rows = db
       .query<PuzzleRunRow, []>(
-        `SELECT model, puzzle_id, status, raw_output, tokens, cost, duration_ms, ${optionalColumn("output_mode")}, ${optionalColumn("provider_name")}, ${optionalColumn("quantization")}, ${optionalColumn("generation_id")} FROM runs WHERE status IN ('success', 'timeout') ORDER BY model, puzzle_id`,
+        `SELECT model, puzzle_id, status, raw_output, tokens, cost, duration_ms, ${optionalColumn("output_mode")}, ${optionalColumn("answer_format")}, ${optionalColumn("provider_name")}, ${optionalColumn("quantization")}, ${optionalColumn("generation_id")} FROM runs WHERE status IN ('success', 'timeout') ORDER BY model, puzzle_id`,
       )
       .all();
     const rowsByPuzzleId = new Map<string, PuzzleRunRow[]>();
@@ -127,22 +88,16 @@ export async function writePuzzleResultsExport(): Promise<void> {
         clues.columns,
       ).solved;
       const runs = (rowsByPuzzleId.get(id) ?? []).map((row): PuzzleResultRun => {
-        const correct = row.status === "success" && gradeOutput(puzzle, row.raw_output);
-        const extracted =
-          row.status === "success" ? extractOutputSolution(puzzle, row.raw_output) : null;
-        const answer =
-          extracted?.length === puzzle.width * puzzle.height && /^[01]+$/.test(extracted)
-            ? extracted
+        const assessment =
+          row.status === "success"
+            ? assessAnswer(puzzle, row.raw_output, recordedAnswerFormat(row.answer_format))
             : null;
-        const cells = puzzle.width * puzzle.height;
         return {
           model: row.model,
           status: row.status,
-          correct,
-          answer,
-          ...(row.status === "success" && !answer
-            ? answerIssue(row.raw_output, extracted, cells)
-            : {}),
+          correct: assessment?.check?.correct ?? false,
+          answer: assessment?.grid ?? null,
+          ...assessment?.missing,
           tokens: row.tokens,
           cost: row.cost,
           durationMs: row.duration_ms,

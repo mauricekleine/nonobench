@@ -22,7 +22,7 @@ import {
   codeRevision,
   type BenchmarkResult,
 } from "./db";
-import { gradeOutput } from "./grade";
+import { assessAnswer } from "./grade";
 import { firstPartyAvailableFor, quantizationFor } from "./provider-pins";
 import { systemPromptFor } from "./prompt";
 import maxOutputEvidence from "./max-output-tokens.json";
@@ -363,7 +363,7 @@ async function runBenchmark(puzzle: Puzzle, model: Model): Promise<BenchmarkResu
     attemptDurationMs = performance.now() - requestStart;
 
     rawOutput = resp.text;
-    correct = gradeOutput(puzzle, resp.text);
+    correct = assessAnswer(puzzle, rawOutput, answerFormat).check?.correct ?? false;
 
     const openrouterMeta = resp.providerMetadata?.openrouter as
       | {
@@ -392,7 +392,7 @@ async function runBenchmark(puzzle: Puzzle, model: Model): Promise<BenchmarkResu
       // truncated response). Grade what it said; the error carries no cost, so
       // look it up from OpenRouter's generation record.
       rawOutput = err.text;
-      correct = gradeOutput(puzzle, err.text);
+      correct = assessAnswer(puzzle, rawOutput, answerFormat).check?.correct ?? false;
       tokens = err.usage?.outputTokens ?? 0;
       reasoningTokens = err.usage?.outputTokenDetails?.reasoningTokens ?? null;
       const generation = model.local ? null : await fetchGenerationDetails(err.response?.id);

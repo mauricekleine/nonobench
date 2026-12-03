@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "name": "answer-assessment",
+  "description": "Replay uses the format on disk, and answer consumers share extraction and classification. Remove this pack if the grader stops replaying stored responses.",
+  "rules": [
+    {
+      "id": "request-format-stays-with-runner",
+      "kind": "banned-import",
+      "files": [
+        "bench/grade.ts",
+        "bench/export.ts",
+        "bench/puzzle-results-export.ts",
+        "bench/regrade.ts"
+      ],
+      "specifiers": ["./sizes", "./sizes.ts"],
+      "allowNames": ["CORE_SIZES", "EXTENDED_SIZES", "sortSizes"],
+      "ignoreTypeOnly": true,
+      "message": "Pass the recorded format to assessAnswer. The runner uses answerFormatFor when making the request."
+    },
+    {
+      "id": "grade-through-assessment",
+      "kind": "banned-import",
+      "files": [
+        "bench/bench.ts",
+        "bench/export.ts",
+        "bench/puzzle-results-export.ts",
+        "bench/regrade.ts"
+      ],
+      "specifiers": ["./parse-solution", "./parse-solution.ts"],
+      "message": "Use assessAnswer for the grid, clue check, and missing-answer reason."
+    }
+  ]
+}
