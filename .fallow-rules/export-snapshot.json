@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "export-snapshot",
+  "description": "All three files must project the same read snapshot. Retire this rule if the export becomes a single database-backed artifact.",
+  "rules": [
+    {
+      "id": "project-from-snapshot",
+      "kind": "banned-import",
+      "files": ["bench/puzzle-results-export.ts", "bench/publish-exports.ts"],
+      "specifiers": ["bun:sqlite", "./db", "./db.ts"],
+      "allowNames": ["getPuzzleId"],
+      "severity": "error",
+      "message": "Project and publish the runs supplied by the export reader."
+    }
+  ]
+}

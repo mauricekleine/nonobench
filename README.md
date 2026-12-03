@@ -259,7 +259,9 @@ Edit `bench/constants.ts` to configure:
 - `MAX_PARALLEL_RUNS_PER_MODEL` - Concurrent puzzle runs per model (default: 10)
 - `REQUEST_TIMEOUT_MS` - Per-request timeout; a timed-out request is stored as a failed run (default: 30 minutes)
 
-`NONOBENCH_DB`, `NONOBENCH_RESULTS_JSON` and `NONOBENCH_RESULTS_RAW_JSON` override the database and export paths, which is useful for testing against a copy.
+`NONOBENCH_DB` selects the source database. `NONOBENCH_RESULTS_JSON`, `NONOBENCH_RESULTS_RAW_JSON` and `NONOBENCH_PUZZLE_RESULTS_JSON` override the three output paths. An export uses one read-only SQLite snapshot and one timestamp for all three files. It stages each file beside its destination and restores earlier files if installation fails. Readers opening files during installation can compare their timestamps to detect mixed generations.
+
+If an exporter is killed during publication, it can leave a sibling directory named `.<filename>.publishing`. Once the exporter has stopped, move its staging directories aside and rerun the export to regenerate the complete set. Each directory's `previous` file, when present, is a backup of that destination.
 
 ## Tech Stack
 
