@@ -17,7 +17,8 @@ No authentication. Everything is read-only.
   - \`GET /api/v1/models/{model}/puzzles\`: outcomes for all 40 puzzles, including which were solved
   - \`GET /api/v1/puzzles?size=5x5\`: the puzzles with ids and clues
   - \`GET /api/v1/puzzles/{id}?include_solution=true\`: one puzzle and the exact prompt text
-  - \`GET /api/v1/puzzles/{id}/results?family=gpt-6-sol&effort=best&include_answers=true\`: per-model outcomes; filters match the leaderboard and answers are opt-in
+  - \`GET /api/v1/puzzles/{id}/results?version=1.2&min_correct=1\`: per-model outcomes. HTTP, MCP and WebMCP support \`provider\`, \`family\`, \`version\`, \`effort\`, \`reasoning\`, \`open_weights\`, \`min_correct\` and \`include_answers\`. The puzzle determines the tier for \`min_correct\` and \`effort=best\`. Use \`include_answers=true\` to include parsed grids or null for runs without a grid.
+  - Puzzle runs include recorded provenance: \`harness\` (benchmark harness version), \`providerName\` (serving provider), \`quantization\` (serving endpoint's quantization) and \`generationId\` (OpenRouter generation ID). The last three can be null, and older exports can omit provenance.
   - \`POST /api/v1/puzzles/{id}/check\` with \`{"grid": "0110..."}\`: check a grid against the clues
   - \`GET /api/v1/runs?model=&puzzle=&size=&include_output=true&limit=100&offset=0\`: individual runs
 - MCP server (Streamable HTTP, stateless): \`${SITE_URL}/mcp\`. Tools: get_leaderboard, list_providers, list_families, compare_models, get_model_results, get_model_puzzles, list_puzzles, get_puzzle, get_puzzle_results, check_solution, list_runs

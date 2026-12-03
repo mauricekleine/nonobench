@@ -14,8 +14,7 @@ import {
 } from "@/lib/data";
 import { parseApiFilters, validateFilters } from "@/lib/leaderboard";
 import { checkClues } from "@/lib/nonogram";
-import { runState } from "@/lib/puzzle-insights";
-import { filteredModelIds, loadPuzzleResults } from "@/lib/puzzle-results-server";
+import { getModelPuzzles, getPuzzleResults } from "@/lib/puzzle-results-server";
 
 // The read-only REST API under /api/v1. Every handler gets the request and
 // the decoded path parameters.
@@ -122,28 +121,8 @@ export function model(_request: Request, { model }: Params) {
 }
 
 export async function modelPuzzles(_request: Request, { model }: Params) {
-  const metadata = getModel(model);
-  if (!metadata) return apiError(404, `Unknown model "${model}".`);
-  const puzzles = (await loadPuzzleResults()).puzzles.map((puzzle) => {
-    const run = puzzle.runs.find((entry) => entry.model === model);
-    return {
-      id: puzzle.id,
-      index: puzzle.index,
-      size: puzzle.size,
-      solveRate: puzzle.solveRate,
-      state: runState(run),
-      ...(run
-        ? { correct: run.correct, status: run.status, cost: run.cost, durationMs: run.durationMs }
-        : {}),
-    };
-  });
-  return Response.json({
-    model,
-    displayName: metadata.displayName,
-    solved: puzzles.filter((puzzle) => puzzle.state === "solved").length,
-    attempted: puzzles.filter((puzzle) => puzzle.state !== "not-run").length,
-    puzzles,
-  });
+  const outcome = await getModelPuzzles(model);
+  return "error" in outcome ? apiError(outcome.status, outcome.error) : Response.json(outcome.data);
 }
 
 export function puzzles(request: Request) {
@@ -169,43 +148,8 @@ export async function checkPuzzle(request: Request, { id }: Params) {
 }
 
 export async function puzzleResults(request: Request, { id }: Params) {
-  if (!getPuzzle(id)) return apiError(404, `Unknown puzzle "${id}".`);
-  const search = new URL(request.url).searchParams;
-  if (search.has("size")) return apiError(400, "A puzzle has one size; omit the size filter.");
-  const { filters, error } = parseApiFilters(search);
-  const invalid = error ?? validateFilters(leaderboardVariants(), filters, SIZES);
-  if (invalid) return apiError(400, invalid);
-  const includeAnswers = search.get("include_answers");
-  if (includeAnswers !== null && includeAnswers !== "true" && includeAnswers !== "false") {
-    return apiError(400, 'Invalid include_answers. Use "true" or "false".');
-  }
-  const puzzle = (await loadPuzzleResults()).puzzles.find((entry) => entry.id === id);
-  if (!puzzle) return apiError(404, `No results for puzzle "${id}".`);
-  const selected = filteredModelIds(filters, puzzle.size);
-  const models = getVariants();
-  const runs = puzzle.runs
-    .filter((run) => selected.has(run.model))
-    .map((run) => {
-      const model = models.find((entry) => entry.model === run.model);
-      const { answer, ...rest } = run;
-      return {
-        ...rest,
-        displayName: model?.displayName ?? run.model,
-        family: model?.family ?? run.model,
-        effort: model?.effort ?? null,
-        provider: model?.provider ?? null,
-        ...(includeAnswers === "true" ? { answer } : {}),
-      };
-    });
-  return Response.json({
-    updatedAt: RESULTS_TIMESTAMP,
-    puzzleId: id,
-    index: puzzle.index,
-    size: puzzle.size,
-    attempts: runs.length,
-    solved: runs.filter((run) => run.correct).length,
-    runs,
-  });
+  const outcome = await getPuzzleResults(id, new URL(request.url).searchParams);
+  return "error" in outcome ? apiError(outcome.status, outcome.error) : Response.json(outcome.data);
 }
 
 export async function runs(request: Request) {

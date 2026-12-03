@@ -155,10 +155,49 @@ test("puzzle answers are opt-in and invalid filters fail", async () => {
   const answers = (await json(`/api/v1/puzzles/${id}/results?include_answers=true&effort=best`))
     .body;
   expect(answers.runs.some((run: { answer?: string }) => "answer" in run)).toBe(true);
-  expect((await site(`/api/v1/puzzles/${id}/results?reasoning=maybe`)).status).toBe(400);
+  for (const [query, field] of [
+    ["reasoning=maybe", "reasoning"],
+    ["open_weights=maybe", "open_weights"],
+    ["include_answers=1", "include_answers"],
+    ["min_correct=01", "min_correct"],
+    ["min_correct=9007199254740992", "min_correct"],
+  ]) {
+    const invalid = await json(`/api/v1/puzzles/${id}/results?${query}`);
+    expect(invalid.status).toBe(400);
+    expect(invalid.body.error).toContain(field);
+  }
   const size = await json(`/api/v1/puzzles/${id}/results?size=5x5`);
   expect(size.status).toBe(400);
   expect(size.body.error).toContain("one size");
+  const missing = await json("/api/v1/puzzles/unknown/results");
+  expect(missing).toEqual({ status: 404, body: { error: 'Unknown puzzle "unknown".' } });
+  expect(await json("/api/v1/models/unknown/puzzles")).toEqual({
+    status: 404,
+    body: { error: 'Unknown model "unknown".' },
+  });
+});
+
+test("OpenAPI describes the puzzle filters and recorded run provenance", async () => {
+  const { body } = await json("/api/openapi.json");
+  const parameters = body.paths["/api/v1/puzzles/{id}/results"].get.parameters;
+  expect(parameters.map(({ name }: { name: string }) => name).sort()).toEqual([
+    "effort",
+    "family",
+    "id",
+    "include_answers",
+    "min_correct",
+    "open_weights",
+    "provider",
+    "reasoning",
+    "version",
+  ]);
+  const run = body.components.schemas.PuzzleResults.properties.runs.items;
+  const { body: results } = await json(`/api/v1/puzzles/${id}/results`);
+  for (const field of ["harness", "providerName", "quantization", "generationId"]) {
+    expect(run.properties[field].description).toBeTruthy();
+    expect(results.runs[0]).toHaveProperty(field);
+  }
+  expect(run.required).not.toContain("answer");
 });
 
 test("runs page through the raw export", async () => {

@@ -1,4 +1,11 @@
+import { z } from "zod";
+
 import { SITE_URL, SIZES } from "@/lib/data";
+import {
+  modelPuzzlesOutput,
+  puzzleResultsInput,
+  puzzleResultsOutput,
+} from "@/lib/puzzle-results-contract";
 
 const sizeParam = {
   name: "size",
@@ -60,6 +67,10 @@ const leaderboardParams = [
     schema: { type: "integer", minimum: 0, default: 0 },
   },
 ];
+
+const puzzleResultsParams = Object.entries(
+  z.toJSONSchema(puzzleResultsInput.omit({ id: true }), { io: "input" }).properties ?? {},
+).map(([name, schema]) => ({ name, in: "query", schema }));
 
 const error = {
   description: "Error",
@@ -280,13 +291,7 @@ const spec = {
         summary: "Per-model results for one puzzle",
         parameters: [
           { name: "id", in: "path", required: true, schema: { type: "string" } },
-          ...leaderboardParams.filter((param) => param.name !== "size"),
-          {
-            name: "include_answers",
-            in: "query",
-            description: "Include each model's parsed 0/1 grid when available.",
-            schema: { type: "boolean", default: false },
-          },
+          ...puzzleResultsParams,
         ],
         responses: {
           "200": json("Puzzle results", { $ref: "#/components/schemas/PuzzleResults" }),
@@ -355,74 +360,8 @@ const spec = {
   components: {
     schemas: {
       Error: { type: "object", properties: { error: { type: "string" } } },
-      PuzzleResults: {
-        type: "object",
-        properties: {
-          updatedAt: { type: "string", format: "date-time" },
-          puzzleId: { type: "string" },
-          index: { type: "integer" },
-          size: { type: "string" },
-          attempts: { type: "integer" },
-          solved: { type: "integer" },
-          runs: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                model: { type: "string" },
-                displayName: { type: "string" },
-                family: { type: "string" },
-                effort: { type: ["string", "null"] },
-                provider: { type: ["string", "null"] },
-                status: { type: "string", enum: ["success", "timeout"] },
-                correct: { type: "boolean" },
-                answer: {
-                  type: ["string", "null"],
-                  description: "Only present when include_answers=true.",
-                },
-                answerIssue: {
-                  type: "string",
-                  enum: ["no-solution-claimed", "empty", "no-grid", "wrong-size"],
-                  description: "Present when no usable answer grid was extracted.",
-                },
-                answerCells: {
-                  type: "integer",
-                  description: "Cell count for a wrong-size answer, when known.",
-                },
-                tokens: { type: "integer" },
-                cost: { type: "number" },
-                durationMs: { type: "number" },
-              },
-            },
-          },
-        },
-      },
-      ModelPuzzles: {
-        type: "object",
-        properties: {
-          model: { type: "string" },
-          displayName: { type: "string" },
-          solved: { type: "integer" },
-          attempted: { type: "integer" },
-          puzzles: {
-            type: "array",
-            items: {
-              type: "object",
-              properties: {
-                id: { type: "string" },
-                index: { type: "integer" },
-                size: { type: "string" },
-                solveRate: { type: "number" },
-                state: { type: "string", enum: ["solved", "wrong", "cut-off", "not-run"] },
-                correct: { type: "boolean" },
-                status: { type: "string" },
-                cost: { type: "number" },
-                durationMs: { type: "number" },
-              },
-            },
-          },
-        },
-      },
+      PuzzleResults: z.toJSONSchema(puzzleResultsOutput),
+      ModelPuzzles: z.toJSONSchema(modelPuzzlesOutput),
       Leaderboard: {
         type: "object",
         properties: {

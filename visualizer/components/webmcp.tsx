@@ -14,7 +14,7 @@ type WebMcpTool = {
   annotations?: { readOnlyHint?: boolean };
   execute: (
     input: Record<string, unknown>,
-  ) => Promise<{ content: { type: "text"; text: string }[] }>;
+  ) => Promise<{ content: { type: "text"; text: string }[]; isError?: boolean }>;
 };
 
 type ModelContext = {
@@ -150,25 +150,6 @@ export function WebMcp() {
           api(`/api/v1/puzzles${size ? `?size=${encodeURIComponent(String(size))}` : ""}`),
       },
       {
-        name: "get_puzzle_results",
-        description: "Per-model outcomes for a puzzle, optionally including parsed grids.",
-        inputSchema: {
-          type: "object",
-          properties: {
-            id: { type: "string" },
-            ...filterProperties,
-            include_answers: { type: "boolean" },
-          },
-          required: ["id"],
-        },
-        annotations: { readOnlyHint: true },
-        execute: ({ id, include_answers, ...filters }) => {
-          const params = query(filters);
-          if (include_answers !== undefined) params.set("include_answers", String(include_answers));
-          return api(`/api/v1/puzzles/${encodeURIComponent(String(id))}/results?${params}`);
-        },
-      },
-      {
         name: "get_model_puzzles",
         description: "Which puzzles a model solved, missed, or did not run.",
         inputSchema: {
@@ -228,18 +209,27 @@ export function WebMcp() {
       },
     ];
 
-    if (modelContext.registerTool) {
-      const controller = new AbortController();
-      const registrations = tools.map((tool) =>
-        modelContext.registerTool?.(tool, { signal: controller.signal }),
-      );
-      return () => {
-        controller.abort();
-        for (const registration of registrations) registration?.unregister?.();
-      };
-    }
-    modelContext.provideContext?.({ tools });
-    return () => modelContext.clearContext?.();
+    const controller = new AbortController();
+    let unregister: (() => void) | undefined;
+    void import("@/lib/webmcp-puzzle-results").then(({ webMcpPuzzleResults }) => {
+      if (controller.signal.aborted) return;
+      const catalog = [...tools, webMcpPuzzleResults];
+      if (modelContext.registerTool) {
+        const registrations = catalog.map((tool) =>
+          modelContext.registerTool?.(tool, { signal: controller.signal }),
+        );
+        unregister = () => {
+          for (const registration of registrations) registration?.unregister?.();
+        };
+      } else {
+        modelContext.provideContext?.({ tools: catalog });
+        unregister = () => modelContext.clearContext?.();
+      }
+    });
+    return () => {
+      controller.abort();
+      unregister?.();
+    };
   }, [router]);
 
   return null;
