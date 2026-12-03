@@ -3,9 +3,11 @@
   "private": true,
   "scripts": {
     "deploy:verify": "bun run --cwd visualizer deploy:verify",
-    "prepare": "husky"
+    "prepare": "husky",
+    "architecture": "fallow architecture --no-cache --no-package-baselines --baseline .fallow-baseline.json --fail-on-baseline-growth --fail-on-issues"
   },
   "devDependencies": {
+    "fallow": "3.51.0",
     "husky": "~9.1.7",
     "taze": "21.3.0"
   },
