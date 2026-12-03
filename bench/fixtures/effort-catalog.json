@@ -1,0 +1,15 @@
+[
+  {
+    "id": "deepseek/deepseek-v4-pro-0813",
+    "reasoning": {
+      "supported_efforts": ["max", "none", "low", "high"],
+      "default_effort": "high",
+      "mandatory": false,
+      "supports_max_tokens": true
+    }
+  },
+  {
+    "id": "mistralai/mistral-medium-3-5",
+    "reasoning": { "supported_efforts": ["high", "none"] }
+  }
+]

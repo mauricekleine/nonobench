@@ -17,8 +17,9 @@ test("current families contain every supported effort up to their maximum", () =
       expect(variant && pinnedProviderFor(variant)).toBe(pinnedProviderFor(representative));
       expect(variant && outputModeFor(variant)).toBe(outputModeFor(representative));
     }
-    if (entry.levels.length === 0)
-      expect(configured.some((model) => NEW_VARIANT_NAMES.has(model.name))).toBe(false);
+    for (const variant of configured.filter((model) => NEW_VARIANT_NAMES.has(model.name))) {
+      expect(entry.levels.length ? entry.levels : ["default"]).toContain(variant.effort);
+    }
   }
   expect(MODELS.find((model) => model.name === "claude-fable-5.1-max")).toBeDefined();
 });

@@ -5,7 +5,7 @@ description: Add a new LLM to Nonobench and benchmark it, from OpenRouter lookup
 
 # Add a model to Nonobench
 
-A new model is a **new variant** per effort level (`<family>-<effort>`, e.g. `gpt-6.1-sol-high`). The runner derives the ladder from `bench/effort-levels.json`; you configure one representative variant and the evidence files, run the paid benchmark, export and open one data PR.
+A new model is a **new variant** per effort level (`<family>-<effort>`, e.g. `gpt-6.1-sol-high`). The runner derives the ladder from `bench/effort-levels.json`; declare the family, refresh its evidence, run the approved variants, export and open one data PR.
 
 Two rules frame everything:
 
@@ -43,9 +43,8 @@ Estimate cost from a comparable family already on the site: `visualizer/app/resu
 
 ## 3. Configure
 
-1. **`bench/constants.ts`**: add one entry to the September batch, before the `defaultReasoningModel` block, with a comment saying why it's there (reader request, new release). The representative is the lowest level: `reasoningModel("<id>", "<family>", "low")`. Use `defaultReasoningModel("<id>", "<family>")` when there's no effort control. Add `outputMode: "text"` when the first-party endpoint lacks structured outputs.
-2. **`bench/refresh-effort-levels.ts`**: add the id to `modelIds`. If the id carries a date or dash-version suffix (`-0902`, `-3-5`), add a `.replace` so the family name matches the one in `constants.ts`.
-3. **Refresh the evidence files**: `bun run refresh-effort-levels`, `bun run refresh-provider-pins`, `bun run refresh-metadata`. Each rewrites the whole file, so other models' entries drift with the live catalog. Keep only the new model's entry in each file, e.g. for provider pins:
+1. In `bench/refreshable-families.ts`, add the stable family alias as the key and the full OpenRouter ID as `modelId`. Set `outputMode: "text"` when the first-party endpoint lacks structured outputs. If the lab documents a subset of the catalog's efforts, set `nativeLevels` and cite the lab's docs beside it.
+2. From `bench/`, run `bun run refresh-effort-levels` first so the runner can list the new family. Then run `bun run refresh-provider-pins` and `bun run refresh-metadata`. Each command rewrites its evidence file with live catalog data. Keep only the new entry in each file. For example, for provider pins:
    ```bash
    python3 - <<'EOF'
    import json, subprocess
@@ -58,12 +57,11 @@ Estimate cost from a comparable family already on the site: `visualizer/app/resu
    EOF
    ```
    Same idea for `effort-levels.json` (`families[<family>]`, plus `fetchedAt`) and `model-metadata.json` (top-level `<id>`).
-4. **Native levels only**: when the lab documents fewer levels than OpenRouter lists, add the model to `nativeLevels` in `refresh-effort-levels.ts` with a link to the lab's docs, and rerun the refresh. A trim made by hand in `effort-levels.json` disappears at the next refresh.
-5. **Names and metadata**: add `"<family>": "<Display Name>"` to `bench/family-display-names.json`. Check `model-metadata.json` has the right `displayName`, `openWeights` and `addedAt` (the catalog's `created`). The refresh marks a model open-weight when the catalog lists a `hugging_face_id`; when it doesn't but the weights are public, add the model to `model-metadata-overrides.json` with its Hugging Face `sourceUrl`.
-6. **Check the plan**: `bun run bench` with no flags prints the plan for every model and makes no calls. The new variants appear with all puzzles missing, pinned to the lab's slug, in the output mode you intended, and without `endpoint unavailable`. Compare against the plan on `main`: no other model's line changes.
-7. `bun test` and `bun run typecheck` in `bench/`.
+3. **Names and metadata**: add `"<family>": "<Display Name>"` to `bench/family-display-names.json`. Check `model-metadata.json` has the right `displayName`, `openWeights` and `addedAt` (the catalog's `created`). The refresh marks a model open-weight when the catalog lists a `hugging_face_id`; when it doesn't but the weights are public, add the model to `model-metadata-overrides.json` with its Hugging Face `sourceUrl`.
+4. **Check the plan**: `bun run bench` with no flags prints the plan for every model and makes no calls. The new variants appear with all puzzles missing, pinned to the lab's slug, in the output mode you intended, and without `endpoint unavailable`. Compare against the plan on `main`: no other model's line changes.
+5. `bun test` and `bun run typecheck` in `bench/`.
 
-**Done when** the plan lists exactly the approved variants and the tests pass.
+**Done when** the plan lists the new family with its expected variants, the approved runs are present, and the tests pass.
 
 ## 4. Run
 
