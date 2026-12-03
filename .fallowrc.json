@@ -1,4 +1,5 @@
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "rulePacks": [".fallow-rules/effort-refresh.json"]
+  "supportEntry": ["bench/bench.ts", "bench/export.ts", "bench/regrade.ts"],
+  "rulePacks": [".fallow-rules/effort-refresh.json", ".fallow-rules/answer-assessment.json"]
 }

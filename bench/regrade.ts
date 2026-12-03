@@ -1,12 +1,13 @@
 import { PUZZLES } from "../visualizer/components/puzzles";
-import { getPuzzleId, openReadDb } from "./db";
-import { gradeOutput } from "./grade";
+import { getPuzzleId, openReadDb, optionalRunColumn, recordedAnswerFormat } from "./db";
+import { assessAnswer } from "./grade";
 
 // Read-only: compares stored `correct` with the current grader. Upgrades are
 // valid alternative solutions that exact-match grading rejected; a downgrade
 // would mean the grader regressed.
 const db = openReadDb();
 if (!db) throw new Error("Database does not exist");
+const optionalColumn = optionalRunColumn(db);
 const puzzles = new Map(PUZZLES.map((puzzle) => [getPuzzleId(puzzle), puzzle]));
 type Row = {
   model: string;
@@ -14,10 +15,11 @@ type Row = {
   raw_output: string | null;
   correct: number;
   status: string;
+  answer_format: string | null;
 };
 const rows = db
   .query<Row, []>(
-    "SELECT model, puzzle_id, raw_output, correct, status FROM runs ORDER BY model, puzzle_id",
+    `SELECT model, puzzle_id, raw_output, correct, status, ${optionalColumn("answer_format")} FROM runs ORDER BY model, puzzle_id`,
   )
   .all();
 db.close();
@@ -31,7 +33,10 @@ for (const row of rows) {
     unknown++;
     continue;
   }
-  const correct = row.status === "success" && gradeOutput(puzzle, row.raw_output);
+  const correct =
+    row.status === "success" &&
+    assessAnswer(puzzle, row.raw_output, recordedAnswerFormat(row.answer_format)).check?.correct ===
+      true;
   if (correct === (row.correct === 1)) continue;
   console.log(`${correct ? "Upgrade" : "Downgrade"}: ${row.model} ${row.puzzle_id}`);
   if (correct) upgrades++;

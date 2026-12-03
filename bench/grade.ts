@@ -1,9 +1,52 @@
 import type { Puzzle } from "../visualizer/components/puzzles";
-import { satisfiesClues } from "../visualizer/lib/nonogram";
+import { checkClues, type ClueCheck } from "../visualizer/lib/nonogram";
 import { parseSolution } from "./parse-solution";
-import { answerFormatFor } from "./sizes";
+import type { AnswerFormat } from "./sizes";
 
-export { satisfiesClues };
+type MissingAnswer =
+  | { answerIssue: "wrong-size"; answerCells: number }
+  | { answerIssue: "no-solution-claimed" | "empty" | "no-grid"; answerCells?: never };
+
+export type AnswerAssessment =
+  | { grid: string; check: ClueCheck; missing: null }
+  | { grid: null; check: null; missing: MissingAnswer };
+
+export function assessAnswer(
+  puzzle: Puzzle,
+  rawOutput: string | null,
+  format: AnswerFormat,
+): AnswerAssessment {
+  const { width, height } = puzzle;
+  const cells = width * height;
+  const solution = parseStructured(rawOutput ?? "");
+  const text = typeof solution === "string" ? solution : (rawOutput ?? "");
+  const gaveUp = Array.isArray(solution)
+    ? solution.length === 0 || (solution.length === 1 && String(solution[0]).trim() === "0")
+    : /^\s*0\s*$/.test(text);
+  if (gaveUp) return { grid: null, check: null, missing: { answerIssue: "no-solution-claimed" } };
+
+  if (Array.isArray(solution) && solution.every((row) => typeof row === "string"))
+    return assessStructuredRows(puzzle, solution);
+
+  const grid = format === "rows" ? extractRowText(text, width, height) : parseSolution(text, cells);
+  if (grid?.length === cells) return { grid, check: checkClues(puzzle, grid), missing: null };
+  const missing: MissingAnswer = grid
+    ? { answerIssue: "wrong-size", answerCells: grid.length }
+    : { answerIssue: text.trim() ? "no-grid" : "empty" };
+  return { grid: null, check: null, missing };
+}
+
+function assessStructuredRows(puzzle: Puzzle, rows: string[]): AnswerAssessment {
+  const clean = rows.map((row) => row.replace(/\s/g, ""));
+  const rowPattern = new RegExp(`^[01]{${puzzle.width}}$`);
+  const grid = clean.join("");
+  if (clean.length === puzzle.height && clean.every((row) => rowPattern.test(row)))
+    return { grid, check: checkClues(puzzle, grid), missing: null };
+
+  // A malformed row array can't become a grid even if its cell count is right.
+  const answerCells = grid.replace(/[^01]/g, "").length;
+  return { grid: null, check: null, missing: { answerIssue: "wrong-size", answerCells } };
+}
 
 // Structured-output runs store the JSON response; decode it so escapes such as
 // "\n" between rows become real whitespace. Legacy free-text runs are not JSON.
@@ -17,53 +60,8 @@ function parseStructured(rawOutput: string): unknown {
   return undefined;
 }
 
-// Row-format structured answers: the array of row strings, if that is what
-// the model returned.
-export function structuredRows(rawOutput: string | null): string[] | null {
-  const solution = parseStructured(rawOutput ?? "");
-  return Array.isArray(solution) && solution.every((row) => typeof row === "string")
-    ? solution
-    : null;
-}
-
-// The prompt's "no solution" answer: "0", or an empty or ["0"] structured answer.
-export function claimsNoSolution(rawOutput: string | null): boolean {
-  const solution = parseStructured(rawOutput ?? "");
-  if (Array.isArray(solution))
-    return solution.length === 0 || (solution.length === 1 && String(solution[0]).trim() === "0");
-  const text = typeof solution === "string" ? solution : (rawOutput ?? "");
-  return /^\s*0\s*$/.test(text);
-}
-
-function answerText(rawOutput: string): string {
-  const solution = parseStructured(rawOutput);
-  return typeof solution === "string" ? solution : rawOutput;
-}
-
-export function gradeOutput(puzzle: Puzzle, rawOutput: string | null): boolean {
-  const grid = extractOutputSolution(puzzle, rawOutput);
-  return !!grid && grid.length === puzzle.width * puzzle.height && satisfiesClues(puzzle, grid);
-}
-
-// Keep answer extraction shared between grading and the puzzle-results export.
-// Returns the grid the model gave, or the cells it wrote when the size is
-// wrong. Returns null when there is no grid, or when a row-format answer is
-// malformed but happens to have the right total: such answers are never
-// repaired into a grid.
-export function extractOutputSolution(puzzle: Puzzle, rawOutput: string | null): string | null {
-  const { width, height } = puzzle;
+function extractRowText(text: string, width: number, height: number): string | null {
   const cells = width * height;
-  const rows = structuredRows(rawOutput);
-  if (rows) {
-    const clean = rows.map((row) => row.replace(/\s/g, ""));
-    const rowPattern = new RegExp(`^[01]{${width}}$`);
-    if (clean.length === height && clean.every((row) => rowPattern.test(row)))
-      return clean.join("");
-    const written = clean.join("").replace(/[^01]/g, "");
-    return written.length === cells || !written ? null : written;
-  }
-  const text = answerText(rawOutput ?? "");
-  if (answerFormatFor(`${width}x${height}`) !== "rows") return parseSolution(text, cells);
   // Row format in text: the answer that ends last wins, whether it is a block
   // of rows or a single flat string. Earlier grids are drafts.
   const block = lastRowBlock(text, width, height);

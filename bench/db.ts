@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
 import type { Puzzle } from "../visualizer/components/puzzles";
 import hiddenFamilies from "./hidden-families.json";
+import type { AnswerFormat } from "./sizes";
 
 export const dbPath =
   process.env.NONOBENCH_DB ?? fileURLToPath(new URL("./results.db", import.meta.url));
@@ -27,6 +28,21 @@ export function openExportDb(): Database | null {
     )`,
   );
   return db;
+}
+
+// Select from legacy databases without migrating them. Missing metadata is NULL.
+export function optionalRunColumn(db: Database): (name: string) => string {
+  const columns = new Set(
+    db
+      .query<{ name: string }, []>("PRAGMA table_info(runs)")
+      .all()
+      .map(({ name }) => name),
+  );
+  return (name) => (columns.has(name) ? name : `NULL AS ${name}`);
+}
+
+export function recordedAnswerFormat(value: string | null): AnswerFormat {
+  return value === "rows" ? "rows" : "flat";
 }
 
 let writeDb: Database | undefined;
@@ -144,7 +160,7 @@ export type BenchmarkResult = {
   reasoning: boolean;
   outputMode: "json_schema" | "text";
   // How the grid was requested; NULL in older rows means "flat".
-  answerFormat?: "flat" | "rows";
+  answerFormat?: AnswerFormat;
   // Null when the provider does not report reasoning tokens.
   reasoningTokens: number | null;
   providerName?: string | null;

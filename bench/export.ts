@@ -1,8 +1,7 @@
 import { PUZZLES } from "../visualizer/components/puzzles";
 import { MODELS, localRegistryEntryFor, type Model } from "./constants";
-import { getPuzzleId, openExportDb } from "./db";
-import { claimsNoSolution, extractOutputSolution, gradeOutput, structuredRows } from "./grade";
-import { checkClues } from "../visualizer/lib/nonogram";
+import { getPuzzleId, openExportDb, optionalRunColumn, recordedAnswerFormat } from "./db";
+import { assessAnswer, type AnswerAssessment } from "./grade";
 import { CORE_SIZES, EXTENDED_SIZES, sortSizes } from "./sizes";
 import modelMetadata from "./model-metadata.json";
 import familyDisplayNames from "./family-display-names.json";
@@ -11,27 +10,51 @@ import { PROVIDERS } from "../visualizer/lib/providers";
 
 const db = openExportDb();
 if (!db) throw new Error("Database does not exist");
+const optionalColumn = optionalRunColumn(db);
 
 // Correctness is re-derived from each stored output (any grid satisfying all
 // clues counts), so the database itself is never rewritten.
 const puzzlesById = new Map(PUZZLES.map((puzzle) => [getPuzzleId(puzzle), puzzle]));
+const hardSize = EXTENDED_SIZES[0];
+const hardPuzzles = PUZZLES.filter((puzzle) => `${puzzle.width}x${puzzle.height}` === hardSize);
+const hardByModel = new Map<string, HardModeRun[]>();
 const correctRuns = new Set<string>();
+// Original benchmark runs have no output_mode. Any recorded mode marks a variant as newer.
+const structuredModels = new Set<string>();
 for (const row of db
   .query<
     {
       model: string;
       puzzle_id: string;
+      size: string;
       status: string;
       correct: number;
       raw_output: string | null;
+      answer_format: string | null;
+      output_mode: string | null;
+      finish_reason: string | null;
     },
     []
-  >("SELECT model, puzzle_id, status, correct, raw_output FROM runs")
+  >(
+    `SELECT model, puzzle_id, size, status, correct, raw_output, ${optionalColumn("answer_format")}, ${optionalColumn("output_mode")}, ${optionalColumn("finish_reason")} FROM runs`,
+  )
   .all()) {
+  if (row.output_mode !== null) structuredModels.add(row.model);
   const puzzle = puzzlesById.get(row.puzzle_id);
+  const assessment =
+    row.status === "success" && puzzle
+      ? assessAnswer(puzzle, row.raw_output, recordedAnswerFormat(row.answer_format))
+      : null;
   const correct =
-    row.status === "success" && (puzzle ? gradeOutput(puzzle, row.raw_output) : row.correct === 1);
+    row.status === "success" && (puzzle ? assessment?.check?.correct : row.correct === 1);
   if (correct) correctRuns.add(`${row.model}\u0000${row.puzzle_id}`);
+  if (puzzle && row.size === hardSize && row.status !== "failed") {
+    const index = hardPuzzles.indexOf(puzzle) + 1;
+    const run = hardModeRun(puzzle, index, assessment, row.status, row.finish_reason);
+    const runs = hardByModel.get(row.model) ?? [];
+    runs.push(run);
+    hardByModel.set(row.model, runs);
+  }
 }
 const correctRunsJson = JSON.stringify([...correctRuns]);
 
@@ -55,21 +78,6 @@ const successfulRuns = new Set(
     .map((row) => `${row.model}\u0000${row.puzzle_id}`),
 );
 
-// Runs from the original benchmark have no output_mode (older databases lack
-// the column entirely). A variant is "legacy" when all of its runs are from
-// that earlier batch; the site fades those so new runs stand out. New runs
-// always record their mode, whether structured output or text.
-const hasOutputMode = db
-  .query<{ name: string }, []>("PRAGMA table_info(runs)")
-  .all()
-  .some((column) => column.name === "output_mode");
-const runColumns = new Set(
-  db
-    .query<{ name: string }, []>("PRAGMA table_info(runs)")
-    .all()
-    .map((column) => column.name),
-);
-const optionalColumn = (name: string) => (runColumns.has(name) ? name : `NULL AS ${name}`);
 const firstRunByModel = new Map(
   db
     .query<{ model: string; first_run: string }, []>(
@@ -83,17 +91,6 @@ function versionFor(model: string): "1.0" | "1.1" | "1.2" {
   if (!first) throw new Error(`Missing first run for ${model}`);
   return first < "2026-02-01" ? "1.0" : first < "2026-09-01" ? "1.1" : "1.2";
 }
-const structuredModels = new Set(
-  hasOutputMode
-    ? db
-        .query<{ model: string }, []>(
-          "SELECT DISTINCT model FROM runs WHERE output_mode IS NOT NULL",
-        )
-        .all()
-        .map((row) => row.model)
-    : [],
-);
-
 // Output paths
 const resultsPath =
   process.env.NONOBENCH_RESULTS_JSON ??
@@ -162,20 +159,18 @@ type ModelErrorData = {
 // How close each Hard-mode answer came. Every Hard-mode puzzle has exactly
 // one solution, so "cells off" is well defined; misses without a complete
 // grid carry the reason instead.
-type HardModeOutcome = "solved" | "wrong-grid" | "no-grid";
 type HardModeReason = "timed-out" | "cut-off" | "wrong-size" | "gave-up" | "empty" | "no-grid";
+type HardModeRun = { puzzle: number } & (
+  | { outcome: "solved" }
+  | { outcome: "wrong-grid"; cellsOff: number; linesSatisfied: number }
+  | { outcome: "no-grid"; reason: HardModeReason }
+);
 type HardModeData = {
   size: string;
   puzzles: number;
   models: {
     model: string;
-    runs: {
-      puzzle: number;
-      outcome: HardModeOutcome;
-      cellsOff?: number;
-      linesSatisfied?: number;
-      reason?: HardModeReason;
-    }[];
+    runs: HardModeRun[];
   }[];
 };
 
@@ -527,59 +522,36 @@ for (const [model, sizeDatas] of modelMap) {
   });
 }
 
-const hardSize = EXTENDED_SIZES[0];
-const hardPuzzles = PUZZLES.filter((puzzle) => `${puzzle.width}x${puzzle.height}` === hardSize);
-const hardRows = db
-  .query<
-    {
-      model: string;
-      puzzle_id: string;
-      status: string;
-      raw_output: string | null;
-      finish_reason: string | null;
-    },
-    [string]
-  >(
-    `SELECT model, puzzle_id, status, raw_output, ${optionalColumn("finish_reason")} FROM runs WHERE size = ? AND status != 'failed'`,
-  )
-  .all(hardSize);
-const hardByModel = new Map<string, HardModeData["models"][number]["runs"]>();
-for (const row of hardRows) {
-  const puzzle = puzzlesById.get(row.puzzle_id);
-  if (!puzzle) continue;
-  const index = hardPuzzles.indexOf(puzzle) + 1;
-  const cells = puzzle.width * puzzle.height;
-  const grid = row.status === "success" ? extractOutputSolution(puzzle, row.raw_output) : null;
-  let run: HardModeData["models"][number]["runs"][number];
-  if (grid && grid.length === cells) {
-    const check = checkClues(puzzle, grid);
+function hardModeRun(
+  puzzle: (typeof PUZZLES)[number],
+  index: number,
+  assessment: AnswerAssessment | null,
+  status: string,
+  finishReason: string | null,
+): HardModeRun {
+  if (assessment?.grid != null) {
+    const { grid, check } = assessment;
+    if (check.correct) return { puzzle: index, outcome: "solved" };
     const violated = check.rowViolations.length + check.columnViolations.length;
     const solution = puzzle.solution.replace(/\s/g, "");
-    run = check.correct
-      ? { puzzle: index, outcome: "solved" }
-      : {
-          puzzle: index,
-          outcome: "wrong-grid",
-          cellsOff: [...grid].filter((cell, i) => cell !== solution[i]).length,
-          linesSatisfied: 1 - violated / (puzzle.width + puzzle.height),
-        };
-  } else {
-    const text = (row.raw_output ?? "").replace(/[\s{}"[\]:]|solution/g, "");
-    const reason: HardModeReason =
-      row.status === "timeout"
-        ? "timed-out"
-        : row.finish_reason === "length"
-          ? "cut-off"
-          : claimsNoSolution(row.raw_output)
-            ? "gave-up"
-            : grid || (structuredRows(row.raw_output)?.length ?? 0) > 0
-              ? "wrong-size"
-              : text === ""
-                ? "empty"
-                : "no-grid";
-    run = { puzzle: index, outcome: "no-grid", reason };
+    return {
+      puzzle: index,
+      outcome: "wrong-grid",
+      cellsOff: [...grid].filter((cell, i) => cell !== solution[i]).length,
+      linesSatisfied: 1 - violated / (puzzle.width + puzzle.height),
+    };
   }
-  hardByModel.set(row.model, [...(hardByModel.get(row.model) ?? []), run]);
+
+  const issue = assessment?.missing.answerIssue;
+  const reason =
+    status === "timeout"
+      ? "timed-out"
+      : finishReason === "length"
+        ? "cut-off"
+        : issue === "no-solution-claimed"
+          ? "gave-up"
+          : (issue ?? "no-grid");
+  return { puzzle: index, outcome: "no-grid", reason };
 }
 const hardMode: HardModeData = {
   size: hardSize,
@@ -647,7 +619,7 @@ const rawResults = db
       error_message,
       raw_input,
       raw_output,
-      ${hasOutputMode ? "output_mode" : "NULL AS output_mode"},
+      ${optionalColumn("output_mode")},
       ${optionalColumn("provider_name")},
       ${optionalColumn("quantization")},
       ${optionalColumn("generation_id")}
@@ -682,7 +654,7 @@ const rawResultsOutput: RawResults = {
     version: versionFor(row.model),
     reasoningTokens: row.reasoning_tokens,
     finishReason: row.finish_reason,
-    answerFormat: row.answer_format === "rows" ? "rows" : "flat",
+    answerFormat: recordedAnswerFormat(row.answer_format),
     providerName: row.provider_name,
     quantization: row.quantization,
     generationId: row.generation_id,
