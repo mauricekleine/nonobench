@@ -1,6 +1,6 @@
-// The exported datasets in public/ are static assets. The Worker has no
-// filesystem, so the server reads them through the ASSETS binding and keeps
-// each parsed dataset for the life of the isolate.
+// The exported datasets in public/ are static assets. The server reads them
+// through ASSETS (the Workers binding on Cloudflare, server/disk-assets.ts on
+// Wolkie) and keeps each parsed dataset for the life of the isolate or process.
 
 export type AssetFetcher = { fetch(input: Request | URL | string): Promise<Response> };
 

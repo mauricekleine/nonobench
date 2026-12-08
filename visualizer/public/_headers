@@ -1,4 +1,5 @@
-# Static asset headers (Workers static assets honour this file).
+# Static asset headers (Workers static assets and server/disk-assets.ts honour
+# this file).
 
 # Vite fingerprints everything under /assets.
 /assets/*

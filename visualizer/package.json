@@ -7,6 +7,7 @@
     "dev": "bun tools/og-image.tsx && vite dev --port 3000",
     "dev:local": "./dev-local.sh",
     "build": "node tools/stamp-deploy.mjs && bun tools/og-image.tsx && vite build",
+    "build:wolkie": "node tools/stamp-deploy.mjs && bun tools/og-image.tsx && NONOBENCH_TARGET=wolkie vite build",
     "preview": "vite preview",
     "deploy:verify": "node tools/deploy-verify.mjs",
     "lint": "oxlint --type-aware --deny-warnings",

@@ -13,7 +13,7 @@ Nonograms (also known as Picross, Griddlers, or Paint by Numbers) are logic puzz
 ```
 nonobench/
 ├── bench/          # Benchmark runner, results database and exporter
-└── visualizer/     # TanStack Start dashboard on Cloudflare Workers (nonobench.com), also home of the puzzle set
+└── visualizer/     # TanStack Start dashboard on Cloudflare Workers (nonobench.com) and Wolkie, also home of the puzzle set
 ```
 
 ## Prerequisites
@@ -218,6 +218,8 @@ The visualizer is a Cloudflare Worker (`visualizer/wrangler.jsonc`). Pages are p
 
 - `CLOUDFLARE_ENV=beta bun run build` builds the beta Worker for local preview. Nothing deploys it.
 - `bun run deploy:verify <sha>` waits until production runs a build containing that commit on `main`. Branch commits fail immediately unless `DEPLOY_VERIFY_URL` names a separately deployed target. The repository root runs the same script, so `bun run deploy:verify <sha>` works from either directory.
+
+The same site also runs on [Wolkie](https://wolkie.app) as a Bun server, at `https://nonobench.wolkie.app`. `bun run build:wolkie` builds it without the Cloudflare plugin, with `app/server.wolkie.ts` as the server entry, and `bun dist/server/server.wolkie.js` serves it on `PORT`. `server/disk-assets.ts` serves the built client files with the Workers asset rules, `_headers` included. `visualizer/wolkie.toml` configures the app; Wolkie's GitHub App deploys `main` and builds a preview at `https://nonobench--pr-<n>.wolkie.app` for each pull request. `DEPLOY_VERIFY_URL=https://nonobench.wolkie.app bun run deploy:verify <sha>` checks what Wolkie runs, and `node tools/parity.mjs https://www.nonobench.com <url>` and `node tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare it with production.
 
 ## Agent Access
 

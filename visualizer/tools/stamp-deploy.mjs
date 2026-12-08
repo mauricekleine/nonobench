@@ -5,6 +5,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 // can check what the live Worker runs. Workers Builds sets WORKERS_CI_COMMIT_SHA,
 // but a run without a commit (a deploy hook or a manual build) sets the branch
 // name there, so only a full SHA is taken and anything else falls back to HEAD.
+// Wolkie builds in a clone checked out at the commit, so HEAD is that commit.
 // A local build records whether the checkout had uncommitted changes.
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 
