@@ -1,25 +1,15 @@
+import { fileURLToPath } from "node:url";
+
+import { createDiskAssets } from "./disk-assets";
 import { handleRequest, type SiteEnv } from "./site";
 
-// Runs the Worker's request handler in Bun. ASSETS serves public/ from disk
-// and, like Workers static assets, answers other methods than GET and HEAD
-// with 405. The page renderer stands in for TanStack Start: a 404 page, or
-// 406 when the request doesn't accept HTML.
-
-const publicDir = new URL("../public/", import.meta.url);
+// Runs the site's request handler in Bun, with ASSETS serving public/ from disk
+// the way the Wolkie server serves the built client files. The page renderer
+// stands in for TanStack Start: a 404 page, or 406 when the request doesn't
+// accept HTML.
 
 export const env: SiteEnv = {
-  ASSETS: {
-    async fetch(input) {
-      const request = input instanceof Request ? input : new Request(input);
-      const { pathname } = new URL(request.url);
-      const file = Bun.file(new URL(`.${pathname}`, publicDir));
-      if (pathname === "/" || !(await file.exists()))
-        return new Response("Not Found", { status: 404 });
-      return request.method === "GET" || request.method === "HEAD"
-        ? new Response(file)
-        : new Response(null, { status: 405 });
-    },
-  },
+  ASSETS: createDiskAssets(fileURLToPath(new URL("../public/", import.meta.url))),
 };
 
 export const renderPage = async (request: Request) =>
