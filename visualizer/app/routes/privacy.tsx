@@ -10,6 +10,7 @@ export const Route = createFileRoute("/privacy")({
         content: "What Nonobench collects when you visit the site or use the API and MCP server.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://www.nonobench.com/privacy" }],
   }),
   component: Privacy,
 });

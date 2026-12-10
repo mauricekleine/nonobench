@@ -12,6 +12,7 @@ export const Route = createFileRoute("/how-it-works")({
         content: "The puzzles, prompt, grading, and changes in Nonobench v1.2.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://www.nonobench.com/how-it-works" }],
   }),
   component: HowItWorks,
 });
@@ -181,6 +182,21 @@ function HowItWorks() {
                 versions used a different harness.
               </li>
             </ul>
+          </section>
+          <section id="citation">
+            <h2 className="font-display text-base font-medium lowercase">citing nonobench</h2>
+            <p className="mt-2 text-muted-foreground">
+              If you reference Nonobench in a paper or evaluation report, you can cite it with:
+            </p>
+            <pre className="mt-3 overflow-x-auto rounded-lg border border-border bg-card/60 p-4 font-mono text-xs leading-relaxed text-foreground">
+              {`@misc{kleine2026nonobench,
+  author       = {Maurice Kleine},
+  title        = {Nonobench: LLM Nonogram Puzzle Solving Benchmark},
+  year         = {2026},
+  howpublished = {\\url{https://www.nonobench.com/}},
+  note         = {v1.2}
+}`}
+            </pre>
           </section>
         </div>
         <footer className="mt-12 border-t border-border pt-5 text-xs text-muted-foreground">
