@@ -36,6 +36,7 @@ export const Route = createFileRoute("/puzzles")({
         content: "Every Nonobench puzzle, with each model's answer overlaid on the grid.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://www.nonobench.com/puzzles" }],
   }),
   component: PuzzlesPage,
 });

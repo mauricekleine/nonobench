@@ -14,6 +14,7 @@ export const Route = createFileRoute("/puzzles_/overview")({
           "Nonobench puzzles ranked by difficulty, with a heatmap of which models solved each one.",
       },
     ],
+    links: [{ rel: "canonical", href: "https://www.nonobench.com/puzzles/overview" }],
   }),
   component: () => (
     <ClientOnly
