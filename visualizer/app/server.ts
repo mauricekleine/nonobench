@@ -6,9 +6,10 @@ import { handleRequest, type SiteEnv } from "@/server/site";
 
 // The server entry: the site as a Bun server. It reads the built client files
 // from dist/client, relative to the working directory, which Wolkie sets to
-// visualizer/.
+// visualizer/. The dev server reads public/ instead, so the API serves the
+// current exports (including dev:local's) without a build.
 
-const env: SiteEnv = { ASSETS: createDiskAssets("dist/client") };
+const env: SiteEnv = { ASSETS: createDiskAssets(import.meta.env.DEV ? "public" : "dist/client") };
 
 const site = createServerEntry({
   fetch(request) {
