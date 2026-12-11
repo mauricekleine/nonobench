@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "bun tools/og-image.tsx && vite dev --port 3000",
+    "dev": "bun tools/og-image.tsx && bun --bun vite dev --port 3000",
     "dev:local": "./dev-local.sh",
     "build": "node tools/stamp-deploy.mjs && bun tools/og-image.tsx && vite build",
     "preview": "bun dist/server/server.js",
