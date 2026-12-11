@@ -1,10 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // nonobench.com as a TanStack Start Worker with static assets.
-  // Workers Builds owns production deploys from main, using bunx wrangler
-  // deploy with Cloudflare credentials. Local deploy scripts are retired. The
-  // routes below sit on the zone's proxied apex and www DNS records; each
-  // deploy sets the Worker's routes to exactly this list.
+  // nonobench.com as a TanStack Start Worker with static assets, built by
+  // `bun run build`. Production runs on Wolkie (wolkie.toml); nothing deploys
+  // this Worker. A deploy would set the Worker's routes to exactly this list.
   "name": "nonobench",
   "compatibility_date": "2026-09-01",
   "compatibility_flags": ["nodejs_compat"],
@@ -23,7 +21,7 @@
   "observability": { "enabled": true },
   "env": {
     // CLOUDFLARE_ENV=beta bun run build builds the separate nonobench-beta
-    // Worker for local preview. No Workers Builds trigger deploys beta.
+    // Worker for local preview.
     "beta": {
       "routes": [{ "pattern": "beta.nonobench.com", "custom_domain": true }],
     },

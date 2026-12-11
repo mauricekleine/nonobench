@@ -1,6 +1,6 @@
-# nonobench.com as a Bun server on Wolkie: the same site the Cloudflare Worker
-# serves, built by `bun run build:wolkie` (app/server.wolkie.ts). Wolkie builds
-# from mauricekleine/nonobench with visualizer/ as the app's root directory.
+# nonobench.com in production, as a Bun server on Wolkie, built by
+# `bun run build:wolkie` (app/server.wolkie.ts). Wolkie builds from
+# mauricekleine/nonobench with visualizer/ as the app's root directory.
 runtime = "bun"
 build = "bun run build:wolkie"
 start = "dist/server/server.wolkie.js"

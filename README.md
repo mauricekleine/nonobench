@@ -13,7 +13,7 @@ Nonograms (also known as Picross, Griddlers, or Paint by Numbers) are logic puzz
 ```
 nonobench/
 ├── bench/          # Benchmark runner, results database and exporter
-└── visualizer/     # TanStack Start dashboard on Cloudflare Workers (nonobench.com) and Wolkie, also home of the puzzle set
+└── visualizer/     # TanStack Start dashboard on Wolkie (nonobench.com), also home of the puzzle set
 ```
 
 ## Prerequisites
@@ -214,12 +214,13 @@ While that server runs, `bun test` in `bench` fails one test: the export-contrac
 
 ### 5. Deploying
 
-The visualizer is a Cloudflare Worker (`visualizer/wrangler.jsonc`). Pages are prerendered at build time and served as static assets; the Worker serves the API, the MCP server and the agent routes, reading the exported JSON through its assets binding. Workers Builds owns production deploys on merge to `main`: it runs `bun install --frozen-lockfile && bun run build`, then `bunx wrangler deploy`, from `visualizer/` with Cloudflare credentials. Local deploy scripts and Wrangler logins are retired; agents use `cf` for Cloudflare access. From `visualizer/`:
+Production (`https://www.nonobench.com`) runs on [Wolkie](https://wolkie.app) as a Bun server; `visualizer/wolkie.toml` configures the app. Pages are prerendered at build time and served as static assets; the server serves the API, the MCP server and the agent routes. Wolkie's GitHub App builds every merge to `main` with `bun run build:wolkie` from `visualizer/`, posts a `wolkie/deploy` commit status on the merge commit, and builds a preview at `https://nonobench--pr-<n>.wolkie.dev` for each pull request. `build:wolkie` builds without the Cloudflare plugin, with `app/server.wolkie.ts` as the server entry, and `bun dist/server/server.wolkie.js` serves it on `PORT`. `server/disk-assets.ts` serves the built client files with the Workers asset rules, `_headers` included.
 
-- `CLOUDFLARE_ENV=beta bun run build` builds the beta Worker for local preview. Nothing deploys it.
-- `bun run deploy:verify <sha>` waits until production runs a build containing that commit on `main`. Branch commits fail immediately unless `DEPLOY_VERIFY_URL` names a separately deployed target. The repository root runs the same script, so `bun run deploy:verify <sha>` works from either directory.
+`bun run build` builds the same site as a Cloudflare Worker (`visualizer/wrangler.jsonc`, `app/server.ts`); nothing deploys it. From `visualizer/`:
 
-The same site also runs on [Wolkie](https://wolkie.app) as a Bun server, at `https://nonobench.wolkie.app`. `bun run build:wolkie` builds it without the Cloudflare plugin, with `app/server.wolkie.ts` as the server entry, and `bun dist/server/server.wolkie.js` serves it on `PORT`. `server/disk-assets.ts` serves the built client files with the Workers asset rules, `_headers` included. `visualizer/wolkie.toml` configures the app; Wolkie's GitHub App deploys `main` and builds a preview at `https://nonobench--pr-<n>.wolkie.app` for each pull request. `DEPLOY_VERIFY_URL=https://nonobench.wolkie.app bun run deploy:verify <sha>` checks what Wolkie runs, and `node tools/parity.mjs https://www.nonobench.com <url>` and `node tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare it with production.
+- `CLOUDFLARE_ENV=beta bun run build` builds the beta Worker for local preview.
+- `bun run deploy:verify <sha>` waits until production runs a build containing that commit on `main`. Branch commits fail immediately unless `DEPLOY_VERIFY_URL` names a separately deployed target, such as a pull request preview. The repository root runs the same script, so `bun run deploy:verify <sha>` works from either directory.
+- `node tools/parity.mjs https://www.nonobench.com <url>` and `node tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare another deployment with production.
 
 ## Agent Access
 
@@ -277,7 +278,7 @@ If an exporter is killed during publication, it can leave a sibling directory na
 **Visualizer**
 
 - [TanStack Start](https://tanstack.com/start) - React framework, prerendered pages
-- [Cloudflare Workers](https://developers.cloudflare.com/workers/) - hosting, with static assets
+- [Wolkie](https://wolkie.app) - hosting, as a Bun server
 - [React 19](https://react.dev) - UI library
 - [Tailwind CSS 4](https://tailwindcss.com) - Styling
 - [shadcn/ui](https://ui.shadcn.com) - Component library

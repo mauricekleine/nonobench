@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 
-// Waits until the live Worker runs a build that contains the given commit.
-// Workers Builds deploys origin/main to production (www.nonobench.com).
+// Waits until production runs a build that contains the given commit.
+// Wolkie deploys origin/main to production (www.nonobench.com).
 // Branch commits need DEPLOY_VERIFY_URL for a separately deployed target;
 // DEPLOY_VERIFY_TIMEOUT overrides the wait.
 
@@ -51,7 +51,7 @@ try {
         if (/^[0-9a-f]{40}$/.test(sha) && !dirty) {
           if (!git("cat-file", "-e", `${sha}^{commit}`).ok) git("fetch", "--quiet", "origin");
           if (git("merge-base", "--is-ancestor", target, sha).ok) {
-            process.stdout.write(`Live Worker at ${base} runs ${sha}, which contains ${target}.\n`);
+            process.stdout.write(`Live site at ${base} runs ${sha}, which contains ${target}.\n`);
             break;
           }
         }
