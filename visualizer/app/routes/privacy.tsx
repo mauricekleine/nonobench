@@ -68,10 +68,10 @@ function Privacy() {
           <section>
             <h2 className="font-display text-base font-medium lowercase">hosting</h2>
             <p className="mt-2 text-muted-foreground">
-              The site runs behind Cloudflare. Like any web server, Cloudflare and the hosting
-              server may keep standard request logs, including IP addresses, for a short time to
-              keep the site secure and running. Nonobench doesn’t use them for anything else and
-              never sells or shares data.
+              The site is hosted on Wolkie. Like any web server, the hosting server may keep
+              standard request logs, including IP addresses, for a short time to keep the site
+              secure and running. Nonobench doesn’t use them for anything else and never sells or
+              shares data.
             </p>
           </section>
           <section>

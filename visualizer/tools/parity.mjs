@@ -4,11 +4,14 @@ import { createHash } from "node:crypto";
 // headers agents and browsers rely on, and the body (identical JSON and text,
 // equivalent rendered content for pages). Prints a markdown report.
 //
-//   node tools/parity.mjs [baseline] [candidate]
-//   (defaults: https://www.nonobench.com https://beta.nonobench.com)
+//   node tools/parity.mjs <baseline> <candidate>
+//   (for example https://www.nonobench.com https://nonobench--pr-<n>.wolkie.dev)
 
-const [baseline = "https://www.nonobench.com", candidate = "https://beta.nonobench.com"] =
-  process.argv.slice(2);
+const [baseline, candidate] = process.argv.slice(2);
+if (!baseline || !candidate) {
+  console.error("usage: node tools/parity.mjs <baseline> <candidate>");
+  process.exit(2);
+}
 const INDEXABLE = new Set(["www.nonobench.com", "nonobench.com"]);
 const HEADERS = [
   "content-type",
@@ -371,7 +374,7 @@ for (const route of ROUTES) {
   const [label, path, init, kind] = route;
   const [a, b] = await Promise.all([sample(baseline, route), sample(candidate, route)]);
   const body = compareBody(kind, a, b);
-  // The beta must never be indexed; production must never send noindex.
+  // A preview must never be indexed; production must never send noindex.
   if (
     b.headers["x-robots-tag"] === "noindex" &&
     !a.headers["x-robots-tag"] &&

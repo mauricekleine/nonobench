@@ -214,11 +214,10 @@ While that server runs, `bun test` in `bench` fails one test: the export-contrac
 
 ### 5. Deploying
 
-Production (`https://www.nonobench.com`) runs on [Wolkie](https://wolkie.app) as a Bun server; `visualizer/wolkie.toml` configures the app. Pages are prerendered at build time and served as static assets; the server serves the API, the MCP server and the agent routes. Wolkie's GitHub App builds every merge to `main` with `bun run build:wolkie` from `visualizer/`, posts a `wolkie/deploy` commit status on the merge commit, and builds a preview at `https://nonobench--pr-<n>.wolkie.dev` for each pull request. `build:wolkie` builds without the Cloudflare plugin, with `app/server.wolkie.ts` as the server entry, and `bun dist/server/server.wolkie.js` serves it on `PORT`. `server/disk-assets.ts` serves the built client files with the Workers asset rules, `_headers` included.
+Production (`https://www.nonobench.com`) runs on [Wolkie](https://wolkie.app) as a Bun server; `visualizer/wolkie.toml` configures the app. Pages are prerendered at build time and served as static assets; the server serves the API, the MCP server and the agent routes. Wolkie's GitHub App builds every merge to `main` with `bun run build` from `visualizer/`, posts a `wolkie/deploy` commit status on the merge commit, and builds a preview at `https://nonobench--pr-<n>.wolkie.dev` for each pull request. `build` builds with `app/server.ts` as the server entry, and `bun dist/server/server.js` serves it on `PORT`. `server/disk-assets.ts` serves the built client files with the Cloudflare Workers static asset rules, `_headers` included.
 
-`bun run build` builds the same site as a Cloudflare Worker (`visualizer/wrangler.jsonc`, `app/server.ts`); nothing deploys it. From `visualizer/`:
+From `visualizer/`:
 
-- `CLOUDFLARE_ENV=beta bun run build` builds the beta Worker for local preview.
 - `bun run deploy:verify <sha>` waits until production runs a build containing that commit on `main`. Branch commits fail immediately unless `DEPLOY_VERIFY_URL` names a separately deployed target, such as a pull request preview. The repository root runs the same script, so `bun run deploy:verify <sha>` works from either directory.
 - `node tools/parity.mjs https://www.nonobench.com <url>` and `node tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare another deployment with production.
 

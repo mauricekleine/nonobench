@@ -3,9 +3,9 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 // A real MCP client round trip against a deployment: connect with the 2026
 // protocol and with 2025 initialize, list the tools, and call two of them.
 //
-//   node tools/mcp-check.mjs [url]   (default: https://beta.nonobench.com/mcp)
+//   node tools/mcp-check.mjs [url]   (default: https://www.nonobench.com/mcp)
 
-const url = new URL(process.argv[2] ?? "https://beta.nonobench.com/mcp");
+const url = new URL(process.argv[2] ?? "https://www.nonobench.com/mcp");
 
 async function connect(modern) {
   const client = new Client(
