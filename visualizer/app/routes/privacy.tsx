@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { HostedOnWolkie } from "@/components/hosted-on-wolkie";
 import { NonobenchMark } from "@/components/nonobench-mark";
 
 export const Route = createFileRoute("/privacy")({
@@ -84,10 +85,12 @@ function Privacy() {
             </p>
           </section>
         </div>
-        <footer className="mt-12 border-t border-border pt-5 text-xs text-muted-foreground">
+        <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border pt-5 text-xs text-muted-foreground">
           <Link to="/" className={linkClass}>
             Back to results
           </Link>
+          <span aria-hidden="true">·</span>
+          <HostedOnWolkie />
         </footer>
       </main>
     </div>

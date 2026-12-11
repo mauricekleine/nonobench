@@ -13,6 +13,7 @@ import {
 } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { useMemo, useRef, useState } from "react";
+import { HostedOnWolkie } from "@/components/hosted-on-wolkie";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -665,7 +666,7 @@ export default function ResultsPage({
               </a>
             </span>
           </span>
-          <span className="flex gap-5">
+          <span className="flex flex-wrap items-center gap-5">
             <a
               href="https://github.com/mauricekleine/nonobench"
               className="inline-flex items-center gap-1 hover:text-foreground"
@@ -683,6 +684,7 @@ export default function ResultsPage({
             <Link to="/privacy" className="hover:text-foreground">
               Privacy
             </Link>
+            <HostedOnWolkie />
           </span>
         </footer>
       </div>
