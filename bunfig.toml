@@ -12,7 +12,6 @@ ignorePatterns = [
   ".agents/**",
   ".claude/**",
   "skills/**",
-  "**/.wrangler/**",
   "**/.tanstack/**",
   "bench/results.db",
   "bench/effort-levels.json",

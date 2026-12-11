@@ -1,6 +1,6 @@
 // The exported datasets in public/ are static assets. The server reads them
-// through ASSETS (the Workers binding on Cloudflare, server/disk-assets.ts on
-// Wolkie) and keeps each parsed dataset for the life of the isolate or process.
+// through ASSETS (server/disk-assets.ts) and keeps each parsed dataset for the
+// life of the process.
 
 export type AssetFetcher = { fetch(input: Request | URL | string): Promise<Response> };
 

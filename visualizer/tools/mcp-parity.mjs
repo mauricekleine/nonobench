@@ -4,11 +4,14 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 // real SDK client, in both protocol eras, and compares tools/list, server
 // capabilities and every result: each model, each puzzle and the error cases.
 //
-//   node tools/mcp-parity.mjs [baseline] [candidate]
-//   (defaults: https://www.nonobench.com/mcp https://beta.nonobench.com/mcp)
+//   node tools/mcp-parity.mjs <baseline> <candidate>
+//   (for example https://www.nonobench.com/mcp https://nonobench--pr-<n>.wolkie.dev/mcp)
 
-const [prodUrl = "https://www.nonobench.com/mcp", betaUrl = "https://beta.nonobench.com/mcp"] =
-  process.argv.slice(2);
+const [prodUrl, candidateUrl] = process.argv.slice(2);
+if (!prodUrl || !candidateUrl) {
+  console.error("usage: node tools/mcp-parity.mjs <baseline> <candidate>");
+  process.exit(2);
+}
 
 async function connect(url, modern) {
   const client = new Client(
@@ -44,17 +47,20 @@ function numericDiffs(a, b, path = "", out = []) {
 }
 
 for (const modern of [true, false]) {
-  const [prod, beta] = await Promise.all([connect(prodUrl, modern), connect(betaUrl, modern)]);
+  const [prod, candidate] = await Promise.all([
+    connect(prodUrl, modern),
+    connect(candidateUrl, modern),
+  ]);
   const era = modern ? "2026-07-28" : "2025 (initialize)";
-  const [prodTools, betaTools] = await Promise.all([prod.listTools(), beta.listTools()]);
+  const [prodTools, candidateTools] = await Promise.all([prod.listTools(), candidate.listTools()]);
   console.log(
-    `\n## ${era}: server ${JSON.stringify(beta.getServerVersion())}, era ${beta.getProtocolEra()}`,
+    `\n## ${era}: server ${JSON.stringify(candidate.getServerVersion())}, era ${candidate.getProtocolEra()}`,
   );
   console.log(
-    `tools/list: ${betaTools.tools.length} tools, ${JSON.stringify(prodTools) === JSON.stringify(betaTools) ? "identical to the baseline (names, descriptions, input and output schemas, annotations, cache hints)" : "DIFFERS from the baseline"}`,
+    `tools/list: ${candidateTools.tools.length} tools, ${JSON.stringify(prodTools) === JSON.stringify(candidateTools) ? "identical to the baseline (names, descriptions, input and output schemas, annotations, cache hints)" : "DIFFERS from the baseline"}`,
   );
   console.log(
-    `capabilities identical: ${JSON.stringify(prod.getServerCapabilities()) === JSON.stringify(beta.getServerCapabilities())}; instructions identical: ${prod.getInstructions() === beta.getInstructions()}`,
+    `capabilities identical: ${JSON.stringify(prod.getServerCapabilities()) === JSON.stringify(candidate.getServerCapabilities())}; instructions identical: ${prod.getInstructions() === candidate.getInstructions()}`,
   );
 
   const calls = [];
@@ -82,14 +88,14 @@ for (const modern of [true, false]) {
   add("compare_models", { models: ["Claude Opus 5.5", "gpt-6-astra-xhigh", "GLM 5"] });
   add("compare_models", { models: ["not-a-model", "also-not"] });
   if (modern) {
-    const board = (await call(beta, "get_leaderboard", {})).structured.models.map(
+    const board = (await call(candidate, "get_leaderboard", {})).structured.models.map(
       (row) => row.model,
     );
     for (const model of board) {
       add("get_model_results", { model });
       add("get_model_puzzles", { model });
     }
-    const puzzles = (await call(beta, "list_puzzles", {})).structured.puzzles;
+    const puzzles = (await call(candidate, "list_puzzles", {})).structured.puzzles;
     for (const size of [undefined, "5x5", "10x10", "15x15", "20x20"])
       add("list_puzzles", size ? { size } : {});
     for (const puzzle of puzzles) {
@@ -97,8 +103,9 @@ for (const modern of [true, false]) {
       add("get_puzzle_results", { id: puzzle.id, include_answers: true });
       add("check_solution", { id: puzzle.id, grid: "0".repeat(puzzle.width * puzzle.height) });
     }
-    const solved = (await call(beta, "get_puzzle", { id: puzzles[5].id, include_solution: true }))
-      .structured;
+    const solved = (
+      await call(candidate, "get_puzzle", { id: puzzles[5].id, include_solution: true })
+    ).structured;
     add("check_solution", { id: solved.id, grid: solved.referenceSolution });
     add("check_solution", { id: puzzles[0].id, grid: "01" });
     add("get_puzzle_results", { id: puzzles[0].id, family: "gpt-6-sol", effort: "best" });
@@ -124,13 +131,13 @@ for (const modern of [true, false]) {
 
   let same = 0;
   const differences = [];
-  const errors = { prod: 0, beta: 0 };
+  const errors = { prod: 0, candidate: 0 };
   for (let i = 0; i < calls.length; i += 8) {
     await Promise.all(
       calls.slice(i, i + 8).map(async ([name, args]) => {
-        const [a, b] = await Promise.all([call(prod, name, args), call(beta, name, args)]);
+        const [a, b] = await Promise.all([call(prod, name, args), call(candidate, name, args)]);
         if (a.isError || a.thrown) errors.prod++;
-        if (b.isError || b.thrown) errors.beta++;
+        if (b.isError || b.thrown) errors.candidate++;
         if (JSON.stringify(a) === JSON.stringify(b)) {
           same++;
           return;
@@ -144,8 +151,8 @@ for (const modern of [true, false]) {
     );
   }
   console.log(
-    `tools/call: ${calls.length} calls, ${same} identical results (content and structuredContent), ${differences.length} differ; error results baseline ${errors.prod} / candidate ${errors.beta}`,
+    `tools/call: ${calls.length} calls, ${same} identical results (content and structuredContent), ${differences.length} differ; error results baseline ${errors.prod} / candidate ${errors.candidate}`,
   );
   for (const line of differences) console.log(`  - ${line}`);
-  await Promise.all([prod.close(), beta.close()]);
+  await Promise.all([prod.close(), candidate.close()]);
 }

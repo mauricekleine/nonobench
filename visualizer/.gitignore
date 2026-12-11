@@ -3,7 +3,6 @@
 
 # build output
 /dist
-/.wrangler
 /.tanstack
 
 # generated at build time (bun run build / bun run dev)
@@ -22,7 +21,6 @@ npm-debug.log*
 
 # env files
 .env*
-.dev.vars*
 
 # typescript
 *.tsbuildinfo

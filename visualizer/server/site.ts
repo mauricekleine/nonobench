@@ -5,7 +5,7 @@ import * as api from "./api";
 import { handleMcp } from "./mcp";
 import { openApiSpec } from "./openapi";
 
-// Everything the Worker does before a request reaches the static assets or
+// Everything the server does before a request reaches the static assets or
 // the page renderer: the agent and API routes, the MCP server, markdown
 // negotiation, and the response headers the site has always sent.
 
@@ -108,7 +108,7 @@ const PUBLIC_CORS = (pathname: string) =>
   pathname === "/llms.txt" ||
   pathname === "/results-raw.json";
 
-// Only the canonical hosts may be indexed; beta and previews send noindex.
+// Only the canonical hosts may be indexed; previews send noindex.
 const INDEXABLE_HOSTS = new Set(["www.nonobench.com", "nonobench.com"]);
 
 function withSiteHeaders(url: URL, response: Response) {

@@ -189,14 +189,7 @@
     "react/unsupported-syntax": "warn",
     "typescript/no-floating-promises": "error"
   },
-  "ignorePatterns": [
-    "dist/**",
-    "out/**",
-    "coverage/**",
-    ".wrangler/**",
-    ".tanstack/**",
-    "app/routeTree.gen.ts"
-  ],
+  "ignorePatterns": ["dist/**", "out/**", "coverage/**", ".tanstack/**", "app/routeTree.gen.ts"],
   "overrides": [
     {
       "files": ["**/*.js", "**/*.mjs", "**/*.cjs"],

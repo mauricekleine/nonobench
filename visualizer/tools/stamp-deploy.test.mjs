@@ -21,25 +21,14 @@ test("a Wolkie build stamps its commit and is never dirty", () => {
   });
 });
 
-test("a Workers Builds build stamps its commit and is never dirty", () => {
-  expect(deployStamp({ WORKERS_CI_COMMIT_SHA: built }, git(" M bun.lock"))).toEqual({
-    sha: built,
-    dirty: false,
-  });
-});
-
-test("a platform build without a commit SHA stamps HEAD of its clone", () => {
-  expect(deployStamp({ WORKERS_CI_COMMIT_SHA: "main" }, git(" M bun.lock"))).toEqual({
-    sha: head,
-    dirty: false,
-  });
-});
-
 test("a local build stamps HEAD and records uncommitted changes", () => {
   expect(deployStamp({}, git())).toEqual({ sha: head, dirty: false });
   expect(deployStamp({}, git(" M app/server.ts"))).toEqual({ sha: head, dirty: true });
 });
 
-test("a HEAD that is not a full SHA fails the build", () => {
+test("a commit that is not a full SHA fails the build", () => {
   expect(() => deployStamp({}, () => "")).toThrow("build commit is not a full SHA");
+  expect(() => deployStamp({ WOLKIE_COMMIT_SHA: "main" }, git())).toThrow(
+    "build commit is not a full SHA",
+  );
 });

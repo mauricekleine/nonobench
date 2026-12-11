@@ -1,7 +1,7 @@
 # nonobench.com in production, as a Bun server on Wolkie, built by
-# `bun run build:wolkie` (app/server.wolkie.ts). Wolkie builds from
-# mauricekleine/nonobench with visualizer/ as the app's root directory.
+# `bun run build` (app/server.ts). Wolkie builds from mauricekleine/nonobench
+# with visualizer/ as the app's root directory.
 runtime = "bun"
-build = "bun run build:wolkie"
-start = "dist/server/server.wolkie.js"
+build = "bun run build"
+start = "dist/server/server.js"
 healthcheck = "/api/health"

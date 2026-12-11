@@ -1,5 +1,5 @@
-# Static asset headers (Workers static assets and server/disk-assets.ts honour
-# this file).
+# Static asset headers (server/disk-assets.ts honours this file, in the
+# Cloudflare Workers `_headers` format).
 
 # Vite fingerprints everything under /assets.
 /assets/*

@@ -12,7 +12,7 @@ import { PROVIDERS } from "@/lib/providers";
 
 // The Open Graph image, rendered at build time from results.json so it follows
 // every export: bun tools/og-image.tsx writes public/opengraph-image.png, which
-// the Worker serves at /opengraph-image. The styling mirrors the site: night
+// the server serves at /opengraph-image. The styling mirrors the site: night
 // ground, Unbounded wordmark, Figtree text, Fragment Mono numbers,
 // provider-coloured bars and the ember v1.2 accent.
 
