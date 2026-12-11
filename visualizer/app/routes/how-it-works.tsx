@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { HostedOnWolkie } from "@/components/hosted-on-wolkie";
 import { NonobenchMark } from "@/components/nonobench-mark";
 
 const examplePrompt =
@@ -199,18 +200,20 @@ function HowItWorks() {
             </pre>
           </section>
         </div>
-        <footer className="mt-12 border-t border-border pt-5 text-xs text-muted-foreground">
+        <footer className="mt-12 flex flex-wrap items-center gap-x-2 gap-y-2 border-t border-border pt-5 text-xs text-muted-foreground">
           <Link to="/" className={linkClass}>
             Back to results
           </Link>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">·</span>
           <Link to="/privacy" className={linkClass}>
             Privacy
           </Link>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">·</span>
           <a href="mailto:hello@nonobench.com" className={linkClass}>
             hello@nonobench.com
           </a>
+          <span aria-hidden="true">·</span>
+          <HostedOnWolkie />
         </footer>
       </main>
     </div>
