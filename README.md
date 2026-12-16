@@ -1,5 +1,7 @@
 # Nonobench
 
+[![Hosted on Wolkie](https://wolkie.app/badge.svg)](https://wolkie.app)
+
 A benchmark suite for evaluating LLM reasoning capabilities on Nonogram (Picross) puzzle solving across different grid sizes. Results are published at [nonobench.com](https://nonobench.com).
 
 Built by [Maurice Kleine](https://www.mauricekleine.com/).
