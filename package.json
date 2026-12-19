@@ -11,5 +11,5 @@
     "husky": "~9.1.7",
     "taze": "21.3.0"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }
