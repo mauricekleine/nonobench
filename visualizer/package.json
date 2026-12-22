@@ -12,6 +12,7 @@
     "lint": "oxlint --type-aware --deny-warnings",
     "typecheck": "bun --check",
     "test": "bun test",
+    "smoke": "bun tools/smoke.ts",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix"
   },
   "dependencies": {

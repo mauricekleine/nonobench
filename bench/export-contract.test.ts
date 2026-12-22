@@ -43,60 +43,14 @@ test("temp export preserves committed fields and gives each variant one version"
     const oldPuzzle = JSON.parse(
       readFileSync(join(import.meta.dir, "../visualizer/public/puzzle-results.json"), "utf8"),
     );
-    expect(puzzle.puzzles).toEqual(oldPuzzle.puzzles);
     expect([raw.timestamp, puzzle.timestamp]).toEqual([summary.timestamp, summary.timestamp]);
 
     // The checked-in exports must be exactly what the database produces
     // (apart from the timestamp), so commit them together with results.db.
-    const additions = new Set([
-      "harness",
-      "version",
-      "reasoningTokens",
-      "finishReason",
-      "providerName",
-      "quantization",
-      "generationId",
-      "answerFormat",
-    ]);
-    let correctedRawRuns = 0;
-    const compare = (before: any, after: any, path = "root") => {
-      if (Array.isArray(before)) {
-        expect(after.length).toBe(before.length);
-        const key =
-          path === "root.summary.models"
-            ? (value: any) => value
-            : path === "root.byModel"
-              ? (value: any) => value.model
-              : path === "root.chartData"
-                ? (value: any) => `${value.model}\u0000${value.size}`
-                : null;
-        const left = key ? [...before].sort((a, b) => key(a).localeCompare(key(b))) : before;
-        const right = key ? [...after].sort((a, b) => key(a).localeCompare(key(b))) : after;
-        left.forEach((value, index) => compare(value, right[index], `${path}[${index}]`));
-      } else if (before !== null && typeof before === "object") {
-        for (const key of Object.keys(before)) compare(before[key], after[key], `${path}.${key}`);
-        for (const key of Object.keys(after))
-          if (!(key in before)) expect(additions.has(key)).toBe(true);
-      } else if (path !== "root.timestamp") {
-        if (/^root\.runs\[\d+\]\.correct$/.test(path) && before === false && after === true) {
-          correctedRawRuns++;
-          return;
-        }
-        if (
-          /^root\.(?:byModel|chartData)\[\d+\]\.(?:overallCorrect|overallAccuracy|correct|accuracy|bySize\[\d+\]\.(?:correct|accuracy))$/.test(
-            path,
-          ) &&
-          typeof before === "number" &&
-          typeof after === "number" &&
-          after >= before
-        )
-          return;
-        expect(after).toEqual(before);
-      }
-    };
-    compare(oldSummary, summary);
-    compare(oldRaw, raw);
-    expect(correctedRawRuns).toBe(0);
+    const body = ({ timestamp: _, ...rest }: Record<string, unknown>) => rest;
+    expect(body(summary)).toEqual(body(oldSummary));
+    expect(body(raw)).toEqual(body(oldRaw));
+    expect(body(puzzle)).toEqual(body(oldPuzzle));
 
     const db = new Database(dbPath, { readonly: true, create: false });
     const first = new Map(
