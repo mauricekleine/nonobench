@@ -11,7 +11,7 @@ import type { AssetFetcher } from "@/lib/assets";
 // while the server runs, so each one is hashed once.
 
 const DEFAULT_CACHE_CONTROL = "public, max-age=0, must-revalidate";
-const HIDDEN = new Set(["/_headers", "/.assetsignore"]);
+const HIDDEN = new Set(["/_headers"]);
 
 type HeaderRule = { pattern: RegExp; headers: [string, string][] };
 
