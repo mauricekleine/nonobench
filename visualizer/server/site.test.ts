@@ -141,9 +141,12 @@ test("routes answer HEAD, OPTIONS and wrong methods like before", async () => {
   const options = await site("/api/v1/leaderboard", { method: "OPTIONS" });
   expect(options.status).toBe(204);
   expect(options.headers.get("Allow")).toBe("GET, HEAD, OPTIONS");
-  expect((await site("/api/v1/compare", { method: "OPTIONS" })).headers.get("Allow")).toBe(
-    "OPTIONS, POST",
-  );
+  expect(options.headers.has("Access-Control-Allow-Headers")).toBe(false);
+  // Without the allowed header, browsers block JSON from other sites.
+  const preflight = await site("/api/v1/compare", { method: "OPTIONS" });
+  expect(preflight.headers.get("Allow")).toBe("OPTIONS, POST");
+  expect(preflight.headers.get("Access-Control-Allow-Origin")).toBe("*");
+  expect(preflight.headers.get("Access-Control-Allow-Headers")).toBe("Content-Type");
   const wrong = await site("/api/v1/leaderboard", { method: "POST" });
   expect(wrong.status).toBe(405);
   expect(await wrong.text()).toBe("");

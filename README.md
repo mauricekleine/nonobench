@@ -15,13 +15,15 @@ Nonograms (also known as Picross, Griddlers, or Paint by Numbers) are logic puzz
 ```
 nonobench/
 ├── bench/          # Benchmark runner, results database and exporter
+├── data/           # Python scripts that extracted the original puzzles
+├── video/          # Remotion release film
 └── visualizer/     # TanStack Start dashboard on Wolkie (nonobench.com), also home of the puzzle set
 ```
 
 ## Prerequisites
 
-- [Bun](https://bun.sh) runtime (v1.4+)
-- [Node.js](https://nodejs.org) v24+ (for the visualizer)
+- [Bun](https://bun.sh) runtime, the version in `package.json` (`packageManager`)
+- [Node.js](https://nodejs.org) for building the visualizer, the version in `visualizer/.node-version`
 - [OpenRouter](https://openrouter.ai) API key
 
 ## Quick Start
@@ -64,7 +66,7 @@ Useful flags:
 
 ### Output modes
 
-New runs ask for the answer as strict structured output (a JSON schema, only routed to endpoints that enforce it), so models cannot wrap the grid in prose. For a few models the schema-enforcing endpoints measurably hurt answers; those run in text mode instead (`outputMode: "text"` in `bench/constants.ts`, chosen by a 5x5 A/B with the benchmark prompt). Every run records its mode, and grading is identical for both: the answer must satisfy every clue. The runner also stops a model that solves none of the 5x5 puzzles with structured output, and one whose early runs mostly report zero reasoning tokens, since both point at the harness rather than the model.
+New runs ask for the answer as strict structured output (a JSON schema, only routed to endpoints that enforce it), so models cannot wrap the grid in prose. For a few models the schema-enforcing endpoints measurably hurt answers; those run in text mode instead (`outputMode: "text"` in `bench/refreshable-families.ts`, chosen by a 5x5 A/B with the benchmark prompt). Every run records its mode, and grading is identical for both: the answer must satisfy every clue. The runner also stops a model that solves none of the 5x5 puzzles with structured output, and one whose early runs mostly report zero reasoning tokens, since both point at the harness rather than the model.
 
 After benchmarking, export results for the visualizer:
 
@@ -72,7 +74,7 @@ After benchmarking, export results for the visualizer:
 bun run export
 ```
 
-This writes `visualizer/app/results.json` (aggregates) and `visualizer/public/results-raw.json` (every run, including prompts and outputs).
+This writes `visualizer/app/results.json` (aggregates), `visualizer/public/results-raw.json` (every run, including prompts and outputs) and `visualizer/public/puzzle-results.json` (outcomes and parsed grids per puzzle).
 
 Other scripts:
 
@@ -237,7 +239,7 @@ nonobench.com exposes the benchmark data to agents, with no authentication:
 - **Markdown**: `/` and `/puzzles` return markdown when requested with `Accept: text/markdown`. `/llms.txt` gives an overview.
 - **Discovery**: `robots.txt` (with Content Signals), `sitemap.xml`, `Link` headers on the homepage, an agent skill at `/.well-known/agent-skills/index.json`, and an ARD manifest at `/.well-known/ai-catalog.json`.
 
-All of it is read from the same exported files as the dashboard (`visualizer/app/results.json` and `visualizer/public/results-raw.json`), so `bun run export` updates it too.
+All of it is read from the same exported files as the dashboard (`results.json`, `results-raw.json` and `puzzle-results.json`), so `bun run export` updates it too.
 
 ## Grading
 
@@ -259,9 +261,9 @@ From `bench/`, `bun run generate-puzzles` recreates the 20x20 set with a fixed s
 
 Edit `bench/constants.ts` to configure:
 
-- `MODELS` - Array of model configurations (OpenRouter model ID, display name, reasoning settings)
+- `MODELS` - Array of model configurations (OpenRouter model ID, display name, reasoning settings); current families are declared in `bench/refreshable-families.ts`
 - `MAX_PARALLEL_RUNS_PER_MODEL` - Concurrent puzzle runs per model (default: 10)
-- `REQUEST_TIMEOUT_MS` - Per-request timeout; a timed-out request is stored as a failed run (default: 30 minutes)
+- `REQUEST_TIMEOUT_MS` - Per-request timeout; a timed-out request is stored as a failed run (default: 3 hours)
 
 `NONOBENCH_DB` selects the source database. `NONOBENCH_RESULTS_JSON`, `NONOBENCH_RESULTS_RAW_JSON` and `NONOBENCH_PUZZLE_RESULTS_JSON` override the three output paths. An export uses one read-only SQLite snapshot and one timestamp for all three files. It stages each file beside its destination and restores earlier files if installation fails. Readers opening files during installation can compare their timestamps to detect mixed generations.
 

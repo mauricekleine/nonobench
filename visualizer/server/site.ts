@@ -84,7 +84,14 @@ async function dispatch(request: Request, route: Route, params: Record<string, s
   }
   if (request.method === "OPTIONS") {
     const allow = [...methods, ...(route.GET ? ["HEAD"] : []), "OPTIONS"].sort();
-    return new Response(null, { status: 204, headers: { Allow: allow.join(", ") } });
+    return new Response(null, {
+      status: 204,
+      headers: {
+        Allow: allow.join(", "),
+        // Lets browsers on other sites send JSON to the POST routes.
+        ...(route.POST ? { "Access-Control-Allow-Headers": "Content-Type" } : {}),
+      },
+    });
   }
   return new Response(null, { status: 405 });
 }

@@ -22,7 +22,7 @@ No authentication. Everything is read-only.
   - \`POST /api/v1/puzzles/{id}/check\` with \`{"grid": "0110..."}\`: check a grid against the clues
   - \`GET /api/v1/runs?model=&puzzle=&size=&include_output=true&limit=100&offset=0\`: individual runs
 - MCP server (Streamable HTTP, stateless): \`${SITE_URL}/mcp\`. Tools: get_leaderboard, list_providers, list_families, compare_models, get_model_results, get_model_puzzles, list_puzzles, get_puzzle, get_puzzle_results, check_solution, list_runs
-- Bulk downloads: ${SITE_URL}/results-raw.json (every run with prompt and output, ~11 MB)
+- Bulk downloads: ${SITE_URL}/results-raw.json (every run with prompt and output, ~14 MB)
 - Puzzle outcomes and parsed grids: ${SITE_URL}/puzzle-results.json
 - Source and benchmark runner: https://github.com/mauricekleine/nonobench
 - Made by [Maurice Kleine](https://www.mauricekleine.com/)`;

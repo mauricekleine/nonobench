@@ -49,7 +49,7 @@ export const PROVIDER_COLORS: Record<string, string> = {
   allenai: "#9C9E51",
 };
 
-// Type roles from app/layout.tsx: a wide display face for the wordmark and
+// The site's type roles (visualizer/app/globals.css): a wide display face for the wordmark and
 // headings, a warm sans for body, Fragment Mono for numbers and meta.
 export const FONT = {
   display: loadUnbounded("normal", { weights: ["500", "600"], subsets: ["latin"] }).fontFamily,
