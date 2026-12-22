@@ -30,7 +30,7 @@ const localEnv = (registry: string): Record<string, string> => ({
 
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-type Probe = { exitCode: number; stdout: string; stderr: string };
+type Probe = { exitCode: number | null; stdout: string; stderr: string };
 
 // Run a snippet against constants.ts with the local-model env set. The snippet
 // prints its findings as JSON on the last line.
