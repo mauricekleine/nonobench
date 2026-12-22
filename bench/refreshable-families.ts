@@ -1,5 +1,8 @@
 export type RefreshableFamily = {
   modelId: string;
+  // "text" when the lab's endpoint lacks structured output, or when a 5x5 A/B
+  // with the benchmark prompt showed the schema costing the model 3+ puzzles
+  // (LEARNINGS.md section 3).
   outputMode?: "json_schema" | "text";
   stream?: boolean;
   providerTimeLimit?: { seconds: number; note: string };
@@ -30,6 +33,9 @@ export const refreshableFamilies = {
   "glm-5.3-flash": { modelId: "z-ai/glm-5.3-flash", outputMode: "text" },
   "kimi-k3": { modelId: "moonshotai/kimi-k3", outputMode: "text" },
   "kimi-k3.1-pro": { modelId: "moonshotai/kimi-k3.1-pro", outputMode: "text" },
+  // Meta caps non-streaming requests at about 5 minutes. Muse Spark still hits the
+  // cap while streaming; Muse Wonder's streams stay open past 10 minutes
+  // (OpenRouterTeam/ai-sdk-provider#579).
   "muse-spark-1.3": {
     modelId: "meta/muse-spark-1.3",
     outputMode: "text",

@@ -33,7 +33,7 @@ If the maker prefix (`openai`, `qwen`, …) isn't in `firstPartyProviders` in `b
 Choose the variants:
 
 - **Full ladder** (every native level) is the default for a reader request or a new frontier model. It answers "does more effort help?" in one go.
-- **Step-up ladder** for pricier or less promising models: start at the lowest level and add the next while it gains 2+ puzzles. The `constants.ts` comments record past steps.
+- **Step-up ladder** for pricier or less promising models: start at the lowest level and add the next while it gains 2+ puzzles.
 - **No effort control** (reasoning on/off only): one `default` variant.
 - **Hard mode (20x20)** only for a family whose best Standard score is near the top (about 27/30 or better), or when Maurice asks. Hard mode answers cost several times a Standard answer. It runs with a 128,000-token output budget, capped at the endpoint's limit from `bench/max-output-tokens.json`: add the model there with the pinned endpoint's `max_completion_tokens`, since a missing entry assumes 128,000 and an endpoint with a lower limit rejects the request.
 

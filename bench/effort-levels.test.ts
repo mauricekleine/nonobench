@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { MODELS, NEW_VARIANT_NAMES, outputModeFor, pinnedProviderFor } from "./constants";
+import { MODELS, outputModeFor, pinnedProviderFor } from "./constants";
 import evidence from "./effort-levels.json";
 
 test("current families contain every supported effort up to their maximum", () => {
@@ -17,8 +17,8 @@ test("current families contain every supported effort up to their maximum", () =
       expect(variant && pinnedProviderFor(variant)).toBe(pinnedProviderFor(representative));
       expect(variant && outputModeFor(variant)).toBe(outputModeFor(representative));
     }
-    for (const variant of configured.filter((model) => NEW_VARIANT_NAMES.has(model.name))) {
-      expect(entry.levels.length ? entry.levels : ["default"]).toContain(variant.effort);
+    if (entry.levels.length) {
+      expect(configured.map((model) => model.effort).sort()).toEqual([...entry.levels].sort());
     }
   }
   expect(MODELS.find((model) => model.name === "claude-fable-5.1-max")).toBeDefined();
