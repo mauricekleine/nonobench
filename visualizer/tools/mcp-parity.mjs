@@ -4,12 +4,12 @@ import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/cli
 // real SDK client, in both protocol eras, and compares tools/list, server
 // capabilities and every result: each model, each puzzle and the error cases.
 //
-//   node tools/mcp-parity.mjs <baseline> <candidate>
+//   bun tools/mcp-parity.mjs <baseline> <candidate>
 //   (for example https://www.nonobench.com/mcp https://nonobench--pr-<n>.wolkie.dev/mcp)
 
 const [prodUrl, candidateUrl] = process.argv.slice(2);
 if (!prodUrl || !candidateUrl) {
-  console.error("usage: node tools/mcp-parity.mjs <baseline> <candidate>");
+  console.error("usage: bun tools/mcp-parity.mjs <baseline> <candidate>");
   process.exit(2);
 }
 

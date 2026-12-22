@@ -23,7 +23,6 @@ nonobench/
 ## Prerequisites
 
 - [Bun](https://bun.sh) runtime, the version in `package.json` (`packageManager`)
-- [Node.js](https://nodejs.org) for building the visualizer, the version in `visualizer/.node-version`
 - [OpenRouter](https://openrouter.ai) API key
 
 ## Quick Start
@@ -223,7 +222,7 @@ Production (`https://www.nonobench.com`) runs on [Wolkie](https://wolkie.app) as
 From `visualizer/`:
 
 - `bun run deploy:verify <sha>` waits until production runs a build containing that commit on `main`. Branch commits fail immediately unless `DEPLOY_VERIFY_URL` names a separately deployed target, such as a pull request preview. The repository root runs the same script, so `bun run deploy:verify <sha>` works from either directory.
-- `node tools/parity.mjs https://www.nonobench.com <url>` and `node tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare another deployment with production.
+- `bun tools/parity.mjs https://www.nonobench.com <url>` and `bun tools/mcp-parity.mjs https://www.nonobench.com/mcp <url>/mcp` compare another deployment with production.
 
 ## Agent Access
 
