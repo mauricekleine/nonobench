@@ -954,6 +954,6 @@ export const MODELS: Model[] = [
       `Local model name '${shadowed}' shadows a cloud model; choose another NONOBENCH_LOCAL_NAME (or rename the registry entry)`,
     );
 }
-// OpenRouter-facing list for the refresh-* and backfill-* scripts: their ids are
+// OpenRouter-facing list for the refresh-* scripts: their ids are
 // OpenRouter ids, and a local model's id is not one.
 export const CLOUD_MODELS: Model[] = MODELS.filter((model) => !model.local);
