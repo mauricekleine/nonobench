@@ -2,7 +2,6 @@
   "name": "nonobench",
   "private": true,
   "type": "module",
-  "module": "index.ts",
   "scripts": {
     "bench": "bun run bench.ts",
     "bench:local": "NONOBENCH_DB=local-results.db bun run bench.ts",
@@ -10,7 +9,6 @@
     "refresh-metadata": "bun run refresh-metadata.ts",
     "refresh-provider-pins": "bun run refresh-provider-pins.ts",
     "refresh-effort-levels": "bun run refresh-effort-levels.ts",
-    "backfill-providers": "bun run backfill-providers.ts",
     "test": "bun test",
     "typecheck": "bun --check",
     "regrade": "bun run regrade.ts",
