@@ -54,9 +54,18 @@ const filterProperties = {
   reasoning: { type: "boolean" },
   open_weights: { type: "boolean" },
 };
+// Not in set_filters: the page has no control for it.
+const leaderboardProperties = {
+  ...filterProperties,
+  min_correct: {
+    type: "integer",
+    minimum: 0,
+    description: "Minimum puzzles solved in the selected tier; default 0",
+  },
+};
 function query(input: Record<string, unknown>) {
   const params = new URLSearchParams();
-  for (const key of Object.keys(filterProperties))
+  for (const key of Object.keys(leaderboardProperties))
     if (input[key] !== undefined) params.set(key, String(input[key]));
   return params;
 }
@@ -72,8 +81,8 @@ export function WebMcp() {
       {
         name: "get_leaderboard",
         description:
-          "Nonobench models ranked by accuracy, overall or for one grid size. Effort defaults to all levels; use effort=best to match the homepage.",
-        inputSchema: { type: "object", properties: filterProperties },
+          "Nonobench models ranked by accuracy, overall or for one grid size. Effort defaults to all levels; use effort=best and min_correct=1 to match the homepage.",
+        inputSchema: { type: "object", properties: leaderboardProperties },
         annotations: { readOnlyHint: true },
         execute: (input) => api(`/api/v1/leaderboard?${query(input)}`),
       },
