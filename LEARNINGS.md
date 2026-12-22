@@ -172,7 +172,7 @@ and five stall line logic with 28–174 cells left. On this set:
 | Variant               | Solved | Notes                                         |
 | --------------------- | ------ | --------------------------------------------- |
 | Claude Opus 5.5 high  | 8/10   | all five deep puzzles                         |
-| GPT-6 Astra xhigh     | 5/10   | all five line-solvable, none of the deep ones |
+| GPT-6 Astra xhigh     | 5/10   | all five line-solvable; 6/10 after section 15 |
 | Claude Fable 5.1 high | 5/10   |                                               |
 | 11 other families     | 0/10   |                                               |
 
@@ -361,6 +361,38 @@ twice gave the same total with different per-size splits (low: 10x10 7 vs 8,
 ladder, check `supported_efforts` against the lab's own docs, and only run
 native levels (or label mapped ones on the site). Audit the other families
 for the same gap.
+
+## 15. An empty response can be a failure, not an answer
+
+**Assumed.** A request that returns without an error is the model's answer.
+
+**Saw.** Six GPT-6 runs came back after 8 to 19 minutes with no text, no
+output tokens and no known finish reason, billed at about $0.001 each. The
+runner stored them as final wrong answers. The model never answered, so there
+was nothing to grade.
+
+**Changed.** A response with no text, no output tokens and no known finish
+reason is a failed run and is retried. An empty answer that spent tokens or
+ended with a known reason, such as the output limit, stays final. The six runs
+were repeated on 22 December 2026 with the same prompts, each until its first
+real response, which took one try every time:
+
+| Variant            | Size  | Repeated run     | Score          |
+| ------------------ | ----- | ---------------- | -------------- |
+| GPT-6.1 Sol medium | 15x15 | solved           | 27 to 28 of 30 |
+| GPT-6.1 Sol high   | 15x15 | hit output limit | 27 of 30       |
+| GPT-6.1 Sol xhigh  | 15x15 | solved           | 26 to 27 of 30 |
+| GPT-6 Sol max      | 15x15 | hit output limit | 25 of 30       |
+| GPT-6.1 Sol max    | 20x20 | solved           | 7 to 8 of 10   |
+| GPT-6 Astra xhigh  | 20x20 | solved           | 5 to 6 of 10   |
+
+The attempt log keeps the original six responses.
+
+**Open.** These six runs counted as unsolved, so repeating them could only raise
+a score. They also ran about three months after the rest of their variants, and
+the provider may have changed the model in between. Older runs with zero tokens
+from January and February have no recorded finish reason, so they cannot be
+classified and stay as they are.
 
 ## Measurement notes
 
