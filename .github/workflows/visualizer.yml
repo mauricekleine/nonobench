@@ -16,4 +16,9 @@ jobs:
         with:
           bun-version-file: visualizer/package.json
       - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun run lint
+      - run: bun run typecheck
       - run: bun test
+      # Vite does not check types, and the tests never load the built server.
+      - run: bun run build
+      - run: bun run smoke
