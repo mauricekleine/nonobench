@@ -273,7 +273,6 @@ function page(html) {
   const titles = [...head.matchAll(/<title[^>]*>([^<]*)<\/title>/g)].map((match) => match[1]);
   const meta = [...head.matchAll(/<meta\s[^>]*>/g)]
     .map((match) => match[0].replace(/\s*\/?>$/, ">").replace(/charSet/g, "charset"))
-    .filter((tag) => !/next-size-adjust/.test(tag))
     .map((tag) => tag.replace(/opengraph-image\?[0-9a-f]+/, "opengraph-image?…"))
     .sort();
   const text = html
@@ -299,26 +298,17 @@ const sse = (text) =>
       ?.slice(6) ?? "null",
   );
 
-// Next.js adds its router's cache keys to Vary on every response; they mean
-// nothing outside Next, so they are dropped before comparing.
-const NEXT_VARY = new Set([
-  "rsc",
-  "next-router-state-tree",
-  "next-router-prefetch",
-  "next-router-segment-prefetch",
-]);
-
 async function sample(origin, [, path, init]) {
   const started = performance.now();
   const response = await fetch(`${origin}${path}`, { redirect: "manual", ...init });
   const bytes = new Uint8Array(await response.arrayBuffer());
   const ms = Math.round(performance.now() - started);
   const headers = Object.fromEntries(HEADERS.map((name) => [name, response.headers.get(name)]));
-  const vary = headers.vary
-    ?.split(",")
-    .map((token) => token.trim())
-    .filter((token) => !NEXT_VARY.has(token.toLowerCase()));
-  headers.vary = vary?.length ? vary.join(", ") : null;
+  headers.vary =
+    headers.vary
+      ?.split(",")
+      .map((token) => token.trim())
+      .join(", ") ?? null;
   return { status: response.status, headers, bytes, text: new TextDecoder().decode(bytes), ms };
 }
 
@@ -413,9 +403,7 @@ for (const route of ROUTES) {
 }
 
 console.log(`# Parity: ${baseline} → ${candidate}\n`);
-console.log(
-  "Next.js router tokens are dropped from Vary before comparing. X-Robots-Tag: noindex on a non-production candidate is expected and not listed.\n",
-);
+console.log("X-Robots-Tag: noindex on a non-production candidate is expected and not listed.\n");
 console.log(
   "| Kind | Request | Status | Content type | Key headers | Body | Time (baseline / candidate) |",
 );
