@@ -1,5 +1,5 @@
 {
-  "timestamp": "2026-11-04T06:08:16.917Z",
+  "timestamp": "2026-12-22T05:59:50.121Z",
   "puzzles": [
     {
       "id": "046ea1e67d21fb59",
@@ -48471,13 +48471,13 @@
           "correct": false,
           "answer": null,
           "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.00088,
-          "durationMs": 621381.4536250001,
+          "tokens": 65536,
+          "cost": 0.6568,
+          "durationMs": 1500385.8764419998,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790723899-1HQfcHVWuV0ttyvCuz82"
+          "generationId": "gen-1797916821-l0wqO6jWio3vUYdP1Wbh"
         },
         {
           "model": "gpt-6.1-sol-low",
@@ -57616,8 +57616,8 @@
       "multipleSolutions": true,
       "lineSolvable": false,
       "attempts": 146,
-      "solved": 6,
-      "solveRate": 0.0410958904109589,
+      "solved": 8,
+      "solveRate": 0.0547945205479452,
       "runs": [
         {
           "model": "claude-4.5-opus-high",
@@ -58756,13 +58756,13 @@
           "correct": false,
           "answer": null,
           "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.000862,
-          "durationMs": 1137580.4851250001,
+          "tokens": 65536,
+          "cost": 0.656728,
+          "durationMs": 448618.70330399997,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790346880-jy5UGejIg10f4fvXJ6JA"
+          "generationId": "gen-1797916821-le8bLg0jgaALxbt12z28"
         },
         {
           "model": "gpt-6-sol-medium",
@@ -58836,30 +58836,28 @@
         {
           "model": "gpt-6.1-sol-medium",
           "status": "success",
-          "correct": false,
-          "answer": null,
-          "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.000862,
-          "durationMs": 475553.531542,
+          "correct": true,
+          "answer": "111000000111000000100001000011000001111111000000111000000111001100000000010011000000000011110000000000110000000000000100110000000001100011000000011000001100000110000000110000100000000011001100000011010101000111100101001011000",
+          "tokens": 20290,
+          "cost": 0.204268,
+          "durationMs": 487295.441229,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790723848-ZcFTWEUOZOHdDrdx49ZQ"
+          "generationId": "gen-1797916821-dWrMqCaqPZk4XIhvs3qq"
         },
         {
           "model": "gpt-6.1-sol-xhigh",
           "status": "success",
-          "correct": false,
-          "answer": null,
-          "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.000862,
-          "durationMs": 937876.2719579999,
+          "correct": true,
+          "answer": "111000000111000000100001000011000001111111000000111000000111001100000000010011000000000011110000000000110000000000000100110000000001100011000000011000001100000110000000110000100000000011001100000011010101000111100101001011000",
+          "tokens": 22880,
+          "cost": 0.230168,
+          "durationMs": 437975.308465,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790725321-tFy8OiiRi09EuuPYEu1u"
+          "generationId": "gen-1797916821-xxJAMwP1lLhAhCjmVEwI"
         },
         {
           "model": "gpt-6.1-terra-high",
@@ -61054,8 +61052,8 @@
       "multipleSolutions": false,
       "lineSolvable": false,
       "attempts": 16,
-      "solved": 1,
-      "solveRate": 0.0625,
+      "solved": 2,
+      "solveRate": 0.125,
       "runs": [
         {
           "model": "claude-fable-5.1-high",
@@ -61199,16 +61197,15 @@
         {
           "model": "gpt-6.1-sol-max",
           "status": "success",
-          "correct": false,
-          "answer": null,
-          "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.001048,
-          "durationMs": 510120.87895800004,
+          "correct": true,
+          "answer": "1010011111000111010101110110111110000011001111101100101001100011000111010100111011111010011101011100101110010101010101000000110001111110000100000100011101110011001001101111000010001000011100100001100111000110001110111010101101000011100011010110010110001000011101101011110111110000011101000111001010101010000110101100001110000100111010100001111101010101101110110110111110110110110011111100001100011110",
+          "tokens": 37178,
+          "cost": 0.373802,
+          "durationMs": 720629.0424009999,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790726724-iGmo8Yi5N5etDVEvCPSK"
+          "generationId": "gen-1797916821-iV3Tbt6SPfoF1iQS5sFB"
         },
         {
           "model": "grok-4.7-high",
@@ -61291,8 +61288,8 @@
       "multipleSolutions": false,
       "lineSolvable": false,
       "attempts": 16,
-      "solved": 2,
-      "solveRate": 0.125,
+      "solved": 3,
+      "solveRate": 0.1875,
       "runs": [
         {
           "model": "claude-fable-5.1-high",
@@ -61392,16 +61389,15 @@
         {
           "model": "gpt-6-astra-xhigh",
           "status": "success",
-          "correct": false,
-          "answer": null,
-          "answerIssue": "empty",
-          "tokens": 0,
-          "cost": 0.00526,
-          "durationMs": 1039586.683375,
+          "correct": true,
+          "answer": "0011111111101000011010110001100100110101101110110100101111101111100000010001100010001100001101100110000001100110111100100110101101011011100100011111010000010011101111110100111001111100111101110001001010001000100111111110001010001011010001000000011110100010100011010010111010000000100100111001100010100010010111100111001110101100001010000010100100010111000110100001100110011000101000111111001001011110",
+          "tokens": 52768,
+          "cost": 2.65123,
+          "durationMs": 776831.557901,
           "harness": "v1.2",
           "providerName": "OpenAI",
           "quantization": null,
-          "generationId": "gen-1790374496-httKikOh4BTkLdqgdAYV"
+          "generationId": "gen-1797918393-nb6zVXOIXLockEv2P3RQ"
         },
         {
           "model": "gpt-6-luna-max",
