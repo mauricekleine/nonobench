@@ -703,87 +703,15 @@ const configuredModels: Model[] = (
       reasoning: true,
     },
 
-    // --- September 2026 batch: strict structured output, effort ladder ---
-    // Each family starts at its lowest effort and steps up while it pays off.
-    // outputMode "text": a 5x5 A/B (same prompt, 10 puzzles) showed structured
-    // output costing these models 3+ puzzles (Qwen 3.8 Max 0 vs 10, Qwen 3.8
-    // Flash 2 vs 10, Mistral Medium 3.5 6 vs 9, Claude Fable 5.1 6 vs 9).
-    historicalEffort("claude-opus-5.5", "low"),
-    historicalEffort("claude-fable-5.1", "low"),
-    historicalEffort("gpt-6-sol", "low"),
-    historicalEffort("gpt-6-luna", "low"),
-    historicalEffort("gpt-6-astra", "low"),
-    historicalEffort("gemini-3.8-flash", "low"),
-    historicalEffort("grok-4.7", "low"),
-    historicalEffort("deepseek-v4-pro", "low"),
-    historicalEffort("deepseek-v4.1-flash", "low"),
-    historicalEffort("qwen3.8-max", "low"),
-    historicalEffort("glm-5.3", "low"),
-    historicalEffort("glm-5.3-flash", "low"),
-    // Moonshot's endpoint answered 0/30 with schema-forced output (short reasoning); text mode like DeepSeek/GLM.
-    historicalEffort("kimi-k3", "low"),
-    historicalEffort("muse-spark-1.3", "low"),
+    // Efforts that effort-levels.json does not generate as measured. Every other
+    // current variant comes from refreshable-families.ts and that file.
+    // Mistral Medium 3.5 only exposes "high" or "none"; the "low" request may have
+    // been served at the default (high).
     historicalEffort("mistral-medium-3.5", "low"),
-    // Mistral Medium 3.5 only exposes "high" or "none" (bench/effort-levels.json);
-    // the earlier "low" request may have been served at the default (high).
     historicalEffort("mistral-medium-3.5", "high"),
-    // Muse Spark: Meta caps non-streaming requests at ~5 minutes (504; streaming
-    // is exempt per its docs), and schema-constrained responses still hit the
-    // cap through OpenRouter, so it streams in text mode. Its 5x5 A/B showed no
-    // format effect (10/10 either way).
-    // Effort ladder, step 1: the cheapest promising models at medium effort.
-    // DeepSeek V4 and Kimi K3 expose only low/high/max (bench/effort-levels.json), so
-    // their earlier "medium" variants were retired when they moved to first-party.
-    historicalEffort("gemini-3.8-flash", "medium"),
-    historicalEffort("gpt-6-sol", "medium"),
-    historicalEffort("muse-spark-1.3", "medium"),
-    // Effort ladder, step 2: step 1 gained 2+ puzzles (Sol 17 to 21, Gemini
-    // 3.8 Flash 11 to 20), plus a first step for the pricier leaders.
-    historicalEffort("gpt-6-sol", "high"),
-    historicalEffort("gemini-3.8-flash", "high"),
-    historicalEffort("grok-4.7", "medium"),
-    historicalEffort("gpt-6-astra", "medium"),
-    // Effort ladder, step 3: Sol gained 5 at high; Opus gets its first step.
-    historicalEffort("gpt-6-sol", "xhigh"),
-    historicalEffort("claude-opus-5.5", "medium"),
-    // Step 4: Opus gained 9 at medium (18 to 27); Sol lost 2 at xhigh and stops.
-    historicalEffort("claude-opus-5.5", "high"),
-    // Reader request (r/LocalLLaMA, V1.2 launch): is GPT-5.6 Sol better than
-    // GPT-6 Sol? Full ladder at the same levels, from effort-levels.json.
-    historicalEffort("gpt-5.6-sol", "low"),
-    // Reader run (r/LocalLLaMA): Qwen3.8 27B scored 7/10/16 at low/medium/xhigh
-    // on their machine. Re-run here so every answer is stored and inspectable.
-    // Its three OpenRouter levels are Qwen's native ones.
-    historicalEffort("qwen3.8-27b", "low"),
-    // New release (2026-09-28): full ladder, the natural comparison to Opus 5.5
-    // at half the price. Anthropic's endpoint supports structured outputs.
-    historicalEffort("claude-sonnet-5.5", "low"),
-    // New release (2026-09-30): GPT-6.1 Sol, full ladder to compare with GPT-6 Sol.
-    historicalEffort("gpt-6.1-sol", "low"),
-    // New release (2026-10-07): Claude Haiku 5.5, full ladder to compare with
-    // Sonnet 5.5 at a twentieth of the price. Anthropic's endpoint supports structured outputs.
-    historicalEffort("claude-haiku-5.5", "low"),
-    // New release (2026-10-12): Muse Wonder, full ladder to compare with Muse
-    // Spark 1.3. Meta caps non-streaming requests like Spark's, so it streams in
-    // text mode. Its streams have no time limit: they stay open through 600s+
-    // without data (OpenRouterTeam/ai-sdk-provider#579).
-    historicalEffort("muse-wonder", "low"),
-    // New release (2026-10-13): Gemini 4 Argon, Google's new flagship, full
-    // ladder to compare with GPT-6.1 Sol and Claude Sonnet 5.5 at the same price.
-    // AI Studio's endpoint supports structured outputs. At "low" it answers
-    // without thinking (0 reasoning tokens, also in text mode); recorded as is.
+    // At "low" it answers without thinking (0 reasoning tokens, also in text
+    // mode); recorded as is.
     historicalEffort("gemini-4-argon", "low", { allowZeroReasoning: true }),
-    // New release (2026-10-23): Kimi K3.1 Pro, full ladder to compare with
-    // Kimi K3. Text mode like K3, whose schema-forced output scored 0/30 on the same endpoint.
-    historicalEffort("kimi-k3.1-pro", "low"),
-    // New release (2026-10-26): GPT-6.1 Terra, full ladder to compare with
-    // GPT-6.1 Sol at half the price. OpenAI's endpoint supports structured outputs.
-    historicalEffort("gpt-6.1-terra", "low"),
-    // No effort control on OpenRouter: reasoning on at the provider default.
-    historicalEffort("qwen3.8-flash", "default"),
-    historicalEffort("mimo-v2.6-pro", "default"),
-    historicalEffort("mimo-v2.6-flash", "default"),
-    historicalEffort("seed-2.1-turbo", "default"),
     // minimax/minimax-m3 is left out: every endpoint that enforces the schema
     // (Together, CoreWeave) drops reasoning, so it cannot be measured fairly.
     // These makers' advertised first-party endpoints do not support structured
@@ -803,7 +731,7 @@ const effortFamilies: Record<string, { modelId: string; levels: string[] }> =
 const familyConfigs: Record<string, RefreshableFamily | undefined> = refreshableFamilies;
 const configuredNames = new Set(configuredModels.map((model) => model.name));
 const historicalFamilies = new Set(configuredModels.map((model) => model.family));
-const addedModels: Model[] = [];
+const generatedModels: Model[] = [];
 // Keep the evidence order for the runner's model listing.
 for (const [family, evidence] of Object.entries(effortFamilies)) {
   const config = familyConfigs[family];
@@ -817,11 +745,10 @@ for (const [family, evidence] of Object.entries(effortFamilies)) {
   for (const effort of efforts) {
     const variant = refreshableModel(family, config, effort, { allowZeroReasoning: false });
     if (configuredNames.has(variant.name)) continue;
-    addedModels.push(variant);
+    generatedModels.push(variant);
     configuredNames.add(variant.name);
   }
 }
-export const NEW_VARIANT_NAMES = new Set(addedModels.map((model) => model.name));
 
 // A model that the user serves on their own machine: vLLM, SGLang, llama.cpp,
 // LM Studio, Ollama, or any other server with an OpenAI-compatible /v1
@@ -939,7 +866,7 @@ const registryModels: Model[] = Object.entries(readLocalRegistry()).map(([name, 
 // Env-var models win over registry entries with the same name.
 export const MODELS: Model[] = [
   ...configuredModels,
-  ...addedModels,
+  ...generatedModels,
   ...registryModels.filter((model) => localModels.every((env) => env.name !== model.name)),
   ...localModels,
 ];

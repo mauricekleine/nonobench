@@ -5,7 +5,6 @@ import { PUZZLES, type Puzzle } from "../visualizer/components/puzzles";
 import {
   MAX_PARALLEL_RUNS_PER_MODEL,
   MODELS,
-  NEW_VARIANT_NAMES,
   REQUEST_TIMEOUT_MS,
   outputModeFor,
   pinnedProviderFor,
@@ -176,7 +175,7 @@ for (const model of MODELS) {
       ? ""
       : ", endpoint unavailable";
   console.log(
-    `  ${model.name}${NEW_VARIANT_NAMES.has(model.name) ? " [new variant]" : ""} [${pinnedProviderFor(model)}, ${outputModeFor(model)}${availability}]: ${missing} missing/retryable of ${plannedPuzzles.length} selected; 20x20: ${extendedMissing} missing/retryable of ${extendedPuzzles.length}`,
+    `  ${model.name} [${pinnedProviderFor(model)}, ${outputModeFor(model)}${availability}]: ${missing} missing/retryable of ${plannedPuzzles.length} selected; 20x20: ${extendedMissing} missing/retryable of ${extendedPuzzles.length}`,
   );
 }
 if (selectedModels.length === 0) {
