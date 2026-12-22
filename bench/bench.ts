@@ -253,15 +253,17 @@ async function callModel(model: Model, options: Parameters<typeof generateText>[
       streamError = error;
     },
   } as Parameters<typeof streamText>[0]);
-  const [text, usage, providerMetadata, response, finishReason] = await Promise.all([
-    result.text,
-    result.totalUsage,
-    result.providerMetadata,
-    result.response,
-    result.finishReason,
-  ]);
+  const [text, usage, providerMetadata, response, finishReason, rawFinishReason] =
+    await Promise.all([
+      result.text,
+      result.totalUsage,
+      result.providerMetadata,
+      result.response,
+      result.finishReason,
+      result.rawFinishReason,
+    ]);
   if (streamError) throw streamError;
-  return { text, usage, providerMetadata, response, finishReason };
+  return { text, usage, providerMetadata, response, finishReason, rawFinishReason };
 }
 
 // OpenRouter records each generation's cost; stats can lag a few seconds.
@@ -385,6 +387,13 @@ async function runBenchmark(puzzle: Puzzle, model: Model): Promise<BenchmarkResu
     // to reason: retrying those until it does would cherry-pick. Endpoints
     // that systematically drop reasoning are caught per model below.
     status = "success";
+    // No text, no output tokens and no known finish reason: the provider ended
+    // the request before the model answered, so there is nothing to grade. Any
+    // spent token or known finish reason keeps the empty answer final.
+    if (!rawOutput && tokens === 0 && finishReason === "other") {
+      status = "failed";
+      errorMessage = `Provider returned no output (finish reason: ${resp.rawFinishReason ?? "none"})`;
+    }
   } catch (err: any) {
     attemptDurationMs = performance.now() - requestStart;
     if (NoObjectGeneratedError.isInstance(err) && err.text) {

@@ -54,7 +54,7 @@ bun run bench --all-missing         # run every configured model with missing wo
 bun run bench --model <name> --sizes 20x20  # opt in to the extended tier
 ```
 
-Runs are incremental and append-only: a model/puzzle pair that already has a successful result is never run again, and the database refuses to overwrite it. Failed runs are retried on the next invocation. Results are stored in `bench/results.db` (SQLite).
+Runs are incremental and append-only: a model/puzzle pair that already has a successful result is never run again, and the database refuses to overwrite it. Failed runs are retried on the next invocation; a response with no output tokens and no known finish reason counts as a failed run. Results are stored in `bench/results.db` (SQLite).
 
 Useful flags:
 

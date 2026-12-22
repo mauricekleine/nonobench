@@ -58,7 +58,24 @@ const fake: BenchmarkResult = {
   codeRevision: "test123",
   startedAt: "2026-09-25T12:00:00.000Z",
 };
+// An export holds a read transaction; a save during it waits instead of failing.
+const reader = Bun.spawn({
+  cmd: [
+    "bun",
+    "-e",
+    `const { openExportDb } = await import("./db");
+     const db = openExportDb();
+     db.query("SELECT COUNT(*) FROM runs").get();
+     console.log("reading");
+     await Bun.sleep(300);
+     db.close();`,
+  ],
+  cwd: import.meta.dir,
+  stdout: "pipe",
+});
+await reader.stdout.getReader().read();
 saveRunToDb(fake);
+assert.equal(await reader.exited, 0);
 let check = read();
 assert.deepEqual(
   check

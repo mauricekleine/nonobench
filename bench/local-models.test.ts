@@ -207,7 +207,10 @@ test("a registry entry that shadows a cloud model fails loudly", () => {
 
 // A minimal OpenAI-compatible server: it lists models and answers every chat
 // completion with a fixed (wrong) answer.
-const fakeServer = (modelIds: string[]) =>
+const fakeServer = (
+  modelIds: string[],
+  reply = { content: "not a real answer", finish_reason: "stop", completion_tokens: 1 },
+) =>
   Bun.serve({
     port: 0,
     fetch: (request) => {
@@ -224,11 +227,15 @@ const fakeServer = (modelIds: string[]) =>
           choices: [
             {
               index: 0,
-              message: { role: "assistant", content: "not a real answer" },
-              finish_reason: "stop",
+              message: { role: "assistant", content: reply.content },
+              finish_reason: reply.finish_reason,
             },
           ],
-          usage: { prompt_tokens: 1, completion_tokens: 1, total_tokens: 2 },
+          usage: {
+            prompt_tokens: 1,
+            completion_tokens: reply.completion_tokens,
+            total_tokens: 1 + reply.completion_tokens,
+          },
         });
       }
       return new Response("not found", { status: 404 });
@@ -306,6 +313,33 @@ test("bench runs a model the server lists", async () => {
     expect(rows[0]?.model).toBe("fake-32b");
   } finally {
     server.stop();
+  }
+}, 30000);
+
+test("a response with no output tokens and no known finish reason is a retryable failure", async () => {
+  const cases = [
+    { finish_reason: "error", completion_tokens: 0, status: "failed" },
+    // The model spent tokens or finished normally, so the empty answer is its own.
+    { finish_reason: "error", completion_tokens: 7, status: "success" },
+    { finish_reason: "length", completion_tokens: 0, status: "success" },
+  ];
+  for (const [index, { status, ...reply }] of cases.entries()) {
+    const server = fakeServer(["fake-32b"], { content: "", ...reply });
+    const path = join(dir, `empty-${index}.db`);
+    try {
+      const out = await runBench(["--model", "fake-32b", "--sizes", "5x5", "--limit", "1"], {
+        NONOBENCH_LOCAL_BASE_URL: `http://127.0.0.1:${server.port}/v1`,
+        NONOBENCH_LOCAL_MODEL: "fake-32b",
+        NONOBENCH_DB: path,
+      });
+      expect(out.exitCode).toBe(0);
+      const db = new Database(path, { readonly: true });
+      const rows = db.query("SELECT status, correct FROM runs").all();
+      db.close();
+      expect(rows).toEqual([{ status, correct: 0 }]);
+    } finally {
+      server.stop();
+    }
   }
 }, 30000);
 

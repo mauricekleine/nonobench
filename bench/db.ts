@@ -9,9 +9,18 @@ import type { AnswerFormat } from "./sizes";
 export const dbPath =
   process.env.NONOBENCH_DB ?? fileURLToPath(new URL("./results.db", import.meta.url));
 
+// A run and an export can use the database at the same time. Wait for the other
+// one's lock instead of failing at once and losing a paid result.
+function waitForLocks(db: Database): Database {
+  db.run("PRAGMA busy_timeout = 10000");
+  return db;
+}
+
 // Reading never initializes or migrates the database.
 export function openReadDb(): Database | null {
-  return existsSync(dbPath) ? new Database(dbPath, { readonly: true, create: false }) : null;
+  return existsSync(dbPath)
+    ? waitForLocks(new Database(dbPath, { readonly: true, create: false }))
+    : null;
 }
 
 // Exports read through this handle. A temporary `runs` view shadows the table
@@ -69,7 +78,7 @@ export function recordedAnswerFormat(value: string | null): AnswerFormat {
 let writeDb: Database | undefined;
 function openWriteDb(): Database {
   if (writeDb) return writeDb;
-  const db = new Database(dbPath, { create: true });
+  const db = waitForLocks(new Database(dbPath, { create: true }));
   db.run(`
     CREATE TABLE IF NOT EXISTS runs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
