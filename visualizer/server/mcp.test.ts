@@ -209,6 +209,27 @@ test("MCP calls enforce input and body limits while normal calls succeed", async
   expect(response.status).toBe(413);
 });
 
+test("a batch is rejected before any call in it runs", async () => {
+  const call = (id: number) => ({
+    jsonrpc: "2.0",
+    id,
+    method: "tools/call",
+    params: { name: "list_providers", arguments: {} },
+  });
+  const single = await site(request(call(1)));
+  expect(single.status).toBe(200);
+
+  for (const batch of [[call(1)], [call(1), call(2)], []]) {
+    const response = await site(request(batch));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({
+      jsonrpc: "2.0",
+      id: null,
+      error: { code: -32600, message: expect.stringContaining("one message per request") },
+    });
+  }
+});
+
 test("Origin and browser preflight are restricted to allowed sites", async () => {
   const body = modernRequest(3, "server/discover");
   const modernHeaders = { "MCP-Protocol-Version": "2026-07-28", "Mcp-Method": "server/discover" };
