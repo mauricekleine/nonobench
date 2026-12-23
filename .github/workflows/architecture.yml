@@ -1,5 +1,8 @@
 name: Architecture
-on: pull_request
+on:
+  pull_request:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -19,9 +22,9 @@ jobs:
           for project in . bench video visualizer; do
             (cd "$project" && bun install --frozen-lockfile --ignore-scripts) || exit 1
           done
-      - name: Check architecture against the PR base
+      - name: Check architecture against the PR base or the previous main
         env:
-          FALLOW_AUDIT_BASE: ${{ github.event.pull_request.base.sha }}
+          FALLOW_AUDIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: bun run architecture
       - name: Check bench behavior
         working-directory: bench
