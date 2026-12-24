@@ -24,8 +24,13 @@ try {
   assert.equal((await get(script)).status, 200);
 
   const bare = await get("/puzzles", "nonobench.com");
-  assert.equal(bare.status, 308);
-  assert.equal(bare.headers.get("Location"), "https://www.nonobench.com/puzzles");
+  assert.equal(bare.status, 200);
+  assert.equal(bare.headers.get("Location"), null);
+  assert.equal(bare.headers.get("X-Robots-Tag"), "noindex");
+
+  const slash = await get("/puzzles/?puzzle=3", "nonobench.com");
+  assert.equal(slash.status, 308);
+  assert.equal(slash.headers.get("Location"), "https://nonobench.com/puzzles?puzzle=3");
 
   const runs = await get("/api/v1/runs?limit=1");
   assert.equal(runs.status, 200);
