@@ -1,4 +1,5 @@
 import { AssetUnavailableError, bindAssets, type AssetFetcher } from "@/lib/assets";
+import { SITE_URL } from "@/lib/data";
 
 import * as agent from "./agent";
 import * as api from "./api";
@@ -115,8 +116,7 @@ const PUBLIC_CORS = (pathname: string) =>
   pathname === "/llms.txt" ||
   pathname === "/results-raw.json";
 
-// Only the canonical hosts may be indexed; previews send noindex.
-const INDEXABLE_HOSTS = new Set(["www.nonobench.com", "nonobench.com"]);
+const canonicalHost = new URL(SITE_URL).hostname;
 
 function withSiteHeaders(url: URL, response: Response) {
   const headers = new Headers(response.headers);
@@ -132,7 +132,7 @@ function withSiteHeaders(url: URL, response: Response) {
     if (!vary.includes("accept")) headers.append("Vary", "Accept");
   }
   if (PUBLIC_CORS(url.pathname)) headers.set("Access-Control-Allow-Origin", "*");
-  if (!INDEXABLE_HOSTS.has(url.hostname)) headers.set("X-Robots-Tag", "noindex");
+  if (url.hostname !== canonicalHost) headers.set("X-Robots-Tag", "noindex");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
@@ -200,12 +200,6 @@ export async function handleRequest(
 ): Promise<Response> {
   bindAssets(env.ASSETS);
   const url = new URL(request.url);
-
-  // The bare domain redirects to www, path and query included.
-  if (url.hostname === "nonobench.com") {
-    url.hostname = "www.nonobench.com";
-    return new Response(null, { status: 308, headers: { Location: url.toString() } });
-  }
 
   return withSiteHeaders(url, await route(request, url, env, renderPage));
 }

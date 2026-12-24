@@ -62,6 +62,18 @@ try {
     if (Date.now() >= deadline) throw new Error(`timed out after ${timeout}s; ${observed}`);
     await new Promise((resolve) => setTimeout(resolve, Math.min(15_000, deadline - Date.now())));
   }
+  if (base === "https://www.nonobench.com") {
+    const path = "/puzzles?puzzle=3";
+    for (const host of ["nonobench.com", "nonobench.wolkie.dev"]) {
+      const response = await fetch(`https://${host}${path}`, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (response.status !== 308 || response.headers.get("location") !== base + path) {
+        throw new Error(`Expected ${host} to redirect directly to ${base}${path} with HTTP 308`);
+      }
+    }
+  }
 } catch (error) {
   process.stderr.write(
     `deploy:verify: ${String(error instanceof Error ? error.message : error).replace(/\s+/g, " ")}\n`,
