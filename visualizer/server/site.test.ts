@@ -74,7 +74,7 @@ test("public data and discovery routes allow any origin", async () => {
   expect((await site("/robots.txt")).headers.get("Access-Control-Allow-Origin")).toBeNull();
 });
 
-test("only the production hosts may be indexed", async () => {
+test("only the canonical host may be indexed", async () => {
   expect((await site("/llms.txt")).headers.get("X-Robots-Tag")).toBeNull();
   expect(
     (await site(new Request("https://beta.nonobench.com/llms.txt"))).headers.get("X-Robots-Tag"),
@@ -86,10 +86,16 @@ test("only the production hosts may be indexed", async () => {
   ).toBe("noindex");
 });
 
-test("the bare domain redirects to www with path and query", async () => {
-  const response = await site(new Request("https://nonobench.com/puzzles?puzzle=3"));
-  expect(response.status).toBe(308);
-  expect(response.headers.get("Location")).toBe("https://www.nonobench.com/puzzles?puzzle=3");
+test("Wolkie owns hostname redirects while the app normalizes paths on the requested host", async () => {
+  for (const host of ["nonobench.com", "nonobench.wolkie.dev"]) {
+    const response = await page(`https://${host}/puzzles?puzzle=3`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Location")).toBeNull();
+    expect(response.headers.get("X-Robots-Tag")).toBe("noindex");
+    const slash = await page(`https://${host}/puzzles/?puzzle=3`);
+    expect(slash.status).toBe(308);
+    expect(slash.headers.get("Location")).toBe(`https://${host}/puzzles?puzzle=3`);
+  }
 });
 
 test("trailing slashes redirect to the canonical path", async () => {
