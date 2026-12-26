@@ -57,7 +57,7 @@ Estimate cost from a comparable family already on the site: `visualizer/app/resu
    EOF
    ```
    Same idea for `effort-levels.json` (`families[<family>]`, plus `fetchedAt`) and `model-metadata.json` (top-level `<id>`).
-3. **Names and metadata**: add `"<family>": "<Display Name>"` to `bench/family-display-names.json`. Check `model-metadata.json` has the right `displayName`, `openWeights` and `addedAt` (the catalog's `created`). The refresh marks a model open-weight when the catalog lists a `hugging_face_id`; when it doesn't but the weights are public, add the model to `model-metadata-overrides.json` with its Hugging Face `sourceUrl`.
+3. **Names and metadata**: add `"<family>": "<Display Name>"` to `bench/family-display-names.json`. Check `model-metadata.json` has the right `displayName`, `openWeights` and `addedAt` (the catalog's `created`). The refresh marks a model open-weight when the catalog lists a `hugging_face_id`; when it doesn't but the weights are public, add the model to `model-metadata-overrides.json` with its Hugging Face `sourceUrl`, then rerun `bun run refresh-metadata` and keep only the new entry in `model-metadata.json` (`bench/model-metadata.test.ts` requires the snapshot to match the override).
 4. **Check the plan**: `bun run bench` with no flags prints the plan for every model and makes no calls. The new variants appear with all puzzles missing, pinned to the lab's slug, in the output mode you intended, and without `endpoint unavailable`. Compare against the plan on `main`: no other model's line changes.
 5. `bun test` and `bun run typecheck` in `bench/`.
 
@@ -72,7 +72,7 @@ op run --env-file .env.tpl -- \
 
 - Run it in the background and wait for it to exit; a full ladder takes 30 minutes to a few hours. Add `--sizes 20x20` for Hard mode.
 - The runner has two guards:
-  - It stops a variant that scores 0/10 on 5x5, since that's likely a format problem. Compare formats on a scratch DB (`NONOBENCH_DB=<scratch>.db NONOBENCH_OUTPUT_MODE=text`, 5x5 only) before switching the model to text mode, and tell Maurice. A switch to text mode is disclosed method tuning (LEARNINGS §3).
+  - For structured output (`json_schema`) models, it stops a variant that scores 0/10 on 5x5, since that's likely a format problem (`bench/bench.ts` does not apply this guard in `text` mode). Compare formats on a scratch DB (`NONOBENCH_DB=<scratch>.db NONOBENCH_OUTPUT_MODE=text`, 5x5 only) before switching the model to text mode, and tell Maurice. A switch to text mode is disclosed method tuning (LEARNINGS §3).
   - It stops a variant whose runs report zero reasoning tokens, which usually means the endpoint ignores the effort setting. Check the endpoint docs before retrying.
 - Failed runs (provider errors, timeouts) stay retryable: rerun the same command and only missing or retryable puzzles run again.
 
@@ -100,6 +100,7 @@ Then check that each effort level really is a different setting: average reasoni
    - scores per size, next to the nearest comparable models;
    - the actual cost against the estimate;
    - any level trims or output-mode choices.
-4. Wolkie deploys every merge to `main`. Run `bun run deploy:verify <merge-sha>` in `visualizer/` until it passes, then confirm the model shows up on https://www.nonobench.com/api/v1/leaderboard.
+4. Wait for review and merge approval (merging to `main` deploys to production).
+5. Wolkie deploys every merge to `main`. Run `bun run deploy:verify <full-40-character-sha>` in `visualizer/` (or from the root) until it passes (`visualizer/tools/deploy-verify.mjs` rejects short SHAs), then confirm the model shows up on https://www.nonobench.com/api/v1/leaderboard.
 
 **Done when** the model is live on nonobench.com and Maurice has the results summary.

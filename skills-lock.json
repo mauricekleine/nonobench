@@ -1,22 +1,22 @@
 {
-  "version": 1,
   "skills": {
     "add-model": {
+      "computedHash": "c3bdc9d04290982797814caeac191d549ee51b376a8db11bde6db58404b355dc",
       "source": "./skills",
-      "sourceType": "local",
-      "computedHash": "79cac5dbe51b3513db77dae7cfca3e9629ae3f3e70cb3304f74d2a70fa773f37"
+      "sourceType": "local"
     },
-    "remotion-best-practices": {
-      "source": "remotion-dev/skills",
-      "sourceType": "github",
-      "skillPath": "skills/remotion-best-practices/SKILL.md",
-      "computedHash": "b376c777195f1df4721c19d0c56b161431c39da317d6e48e68ee73d6cd5acd11"
+    "mk-improve": {
+      "commit": "ba89ee53d23df79ac2d5036c0c3e5be1208bb50d",
+      "computedHash": "8c5419f47f346a2c43ea431a6fe4047fa9c3cc174398f85d4ad3d8f7ed7d7cb7",
+      "skillPath": "skills/mk-improve/SKILL.md",
+      "source": "mauricekleine/skills",
+      "sourceType": "github"
     },
-    "remotion-render": {
-      "source": "remotion-dev/skills",
-      "sourceType": "github",
-      "skillPath": "skills/remotion-render/SKILL.md",
-      "computedHash": "eed09861bb241372a8f46e51e6eece0314c9a845ff773e419bf65d6d73ed29c0"
+    "nonobench-video": {
+      "computedHash": "527e8c8290d0b22a885f1925df7d8d220db6032021d32d7730de9b1e3688db0e",
+      "source": "./skills",
+      "sourceType": "local"
     }
-  }
+  },
+  "version": 2
 }
