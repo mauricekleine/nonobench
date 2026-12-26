@@ -8,7 +8,6 @@
   "scripts": {
     "dev": "remotion studio",
     "build": "remotion bundle",
-    "upgrade": "remotion upgrade",
     "lint": "GOMAXPROCS=\"${GOMAXPROCS:-4}\" GOMEMLIMIT=\"${GOMEMLIMIT:-4GiB}\" oxlint --type-aware --deny-warnings",
     "render": "remotion render",
     "sync-data": "bun scripts/sync-data.ts",
